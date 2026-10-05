@@ -1,6 +1,5 @@
 const { Telegraf, Markup} = require('telegraf');
-const bot = new Telegraf('8745533068:AAEk-CGTGVBt9fYmRXDeBYhYeFpAlcoioA8');
-
+const bot = new Telegraf('Here need to be api Tg Bot!!');
 //Кнопкове меню.
 const mainMenu = Markup.keyboard([
     ['🎬 Найкраще за місяць', '📊 Статус'],
