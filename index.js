@@ -48,9 +48,28 @@ bot.command('topfilm', (ctx) =>{
     ctx.reply('Тут буде топ фільмів/серіалів за місяць.');
 });
 
+const userStates = new Map();
+//Команда запуску діалогу 
+bot.command('registered', (ctx) =>{
+    userStates.set (ctx.from.id, {step: 'ask_title'});
+    ctx.reply ('Що дивишся зараз ?')
+});
+
+//Вихід у будь-який момент
+
 
 bot.on('text', (ctx) =>{
-    ctx.reply('Не розпізнав команду. Напишіть будь ласка /help, для більшої інформації!');
+    const state = userStates.get(ctx.from.id);
+
+    if (!state){
+        ctx.reply('Не розпзнав команду, напишіть /help');
+    return;
+    }
+    if (state.step === 'ask_title') {
+        state.title = 'ask_title';
+        state.reply('На якому сезоні?');
+    return;
+    }
 });
 
 bot.launch();
