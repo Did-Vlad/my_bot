@@ -56,7 +56,10 @@ bot.command('registered', (ctx) =>{
 });
 
 //Вихід у будь-який момент
-
+bot.command('text', (ctx) =>{
+    userStates.delete(ctx.from.id);
+    ctx.reply('Діалог скасовано');
+});
 
 bot.on('text', (ctx) =>{
     const state = userStates.get(ctx.from.id);
@@ -69,6 +72,17 @@ bot.on('text', (ctx) =>{
         state.title = 'ask_title';
         state.reply('На якому сезоні?');
     return;
+    }
+    if (state.step === 'ask_season') {
+        state.season = ctx.message.text;
+        state.step = 'ask_episode';
+        ctx.reply('На якій серії?');
+    return;
+    }
+    if (state.step === 'ask_episode') {
+        state.episode = ctx.message.text;
+        userStates.delete (ctx.from.id); // 3 пункт - очищення стану
+        ctx.reply (`Записав: ${state.title}, - ${state.season}, сезон - ${state.episode}. Готово!`); 
     }
 });
 
