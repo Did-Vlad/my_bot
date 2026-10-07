@@ -78,10 +78,10 @@ bot.on('text', (ctx) =>{
     //якщо фільм:
     if (state.step === 'ask_type'){
         const answer = ctx.message.text.toLowerCase().trim();
-        const isFilm = answer === 'фільм' ||answer === 'film' || answer === '/film';
+        const isFilm = answer === 'фільм' || answer === 'film' || answer === '/film';
     if (isFilm) {
         state.type = 'film';
-        state.step = 'ask_time';
+        state.step =' ask_time';
         ctx.reply('На якому часі зупинився?');
     }else{
         state.type = 'series';
@@ -99,6 +99,7 @@ bot.on('text', (ctx) =>{
         ctx.reply('На якому сезоні?');
     }
     return;
+
     }
 //якщо серіал, крок 1 - сезон: :
     if (state.step === 'ask_season') {
