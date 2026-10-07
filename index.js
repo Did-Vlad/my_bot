@@ -68,12 +68,14 @@ bot.on('text', (ctx) =>{
         ctx.reply('Не розпзнав команду, напишіть /help');
     return;
     }
+    //користувач обирає, що записати: фільм чи серіал
     if (state.step === 'ask_title') {
         state.titler = ctx.message.text;
         state.title = 'ask_type';
         state.reply('Це фільм чи серіал?');
     return;
     }
+    //якщо фільм:
     if (state.step === 'ask_type'){
     const answer = ctx.message.text;
     if (answer === 'фільм'){
@@ -81,20 +83,21 @@ bot.on('text', (ctx) =>{
         state.step = 'ask_time';
         ctx.reply('На якому часі зупинився');
     } else {
+        //якщо серіал :
         state.type = 'seriece';
         state.step = 'ask_season';
         ctx.reply('На якому сезоні?');
     }
     return;
     }
-
+//якщо серіал то :
     if (state.step === 'ask_season') {
         state.season = ctx.message.text;
         state.step = 'ask_episode';
         ctx.reply('На якій серії?');
     return;
     }
-
+//якщо фільм то:
     if (state.step === 'ask_episode') {
         state.episode = ctx.message.text;
         state.step = 'ask_time';
@@ -104,9 +107,9 @@ bot.on('text', (ctx) =>{
     
     if (state.step === 'ask_time'){
         state.time = ctx.message.text;
-        userStates.delete (ctx.from.id); // 3 пункт - очищення стану
+        userStates.delete (ctx.from.id);
     }
-
+//повідомлення про збереження станів перегляду
     if (state.step === 'film') {
         ctx.reply ('Записав: ${state.title}, - зупинився на ${state.time}. Записав! ');
     } else{
