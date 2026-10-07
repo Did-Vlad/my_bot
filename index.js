@@ -71,7 +71,7 @@ bot.on('text', (ctx) =>{
     if (state.step === 'ask_title') {
         state.titler = ctx.message.text;
         state.title = 'ask_title';
-        state.reply('На якому сезоні?');
+        ctx.reply('На якому сезоні?');
     return;
     }
     if (state.step === 'ask_season') {
