@@ -77,27 +77,37 @@ bot.on('text', (ctx) =>{
     }
     //якщо фільм:
     if (state.step === 'ask_type'){
-    const answer = ctx.message.text;
+        const answer = ctx.message.text.toLowerCase().trim();
+        const isFilm = answer === 'фільм' ||answer === 'film' || answer === '/film';
+    if (isFilm) {
+        state.type = 'film';
+        state.step = 'ask_time';
+        ctx.reply('На якому часі зупинився?');
+    }else{
+        state.type = 'series';
+        state.step = 'ask_season';
+        ctx.reply('На якому сезоні?');
+    }
     if (answer === 'фільм'){
         state.type = 'film';
         state.step = 'ask_time';
         ctx.reply('На якому часі зупинився');
     } else {
         //якщо серіал :
-        state.type = 'seriece';
+        state.type = 'series';
         state.step = 'ask_season';
         ctx.reply('На якому сезоні?');
     }
     return;
     }
-//якщо серіал то :
+//якщо серіал, крок 1 - сезон: :
     if (state.step === 'ask_season') {
         state.season = ctx.message.text;
         state.step = 'ask_episode';
         ctx.reply('На якій серії?');
     return;
     }
-//якщо фільм то:
+//якщо серіал, крок 2 -серія:
     if (state.step === 'ask_episode') {
         state.episode = ctx.message.text;
         state.step = 'ask_time';
