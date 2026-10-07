@@ -70,20 +70,47 @@ bot.on('text', (ctx) =>{
     }
     if (state.step === 'ask_title') {
         state.titler = ctx.message.text;
-        state.title = 'ask_title';
-        state.reply('На якому сезоні?');
+        state.title = 'ask_type';
+        state.reply('Це фільм чи серіал?');
     return;
     }
+    if (state.step === 'ask_type'){
+    const answer = ctx.message.text;
+    if (answer === 'фільм'){
+        state.type = 'film';
+        state.step = 'ask_time';
+        ctx.reply('На якому часі зупинився');
+    } else {
+        state.type = 'seriece';
+        state.step = 'ask_season';
+        ctx.reply('На якому сезоні?');
+    }
+    return;
+    }
+
     if (state.step === 'ask_season') {
         state.season = ctx.message.text;
         state.step = 'ask_episode';
         ctx.reply('На якій серії?');
     return;
     }
+
     if (state.step === 'ask_episode') {
         state.episode = ctx.message.text;
+        state.step = 'ask_time';
+        ctx.reply('На якому часі зупинився');ж
+    return;
+    }
+    
+    if (state.step === 'ask_time'){
+        state.time = ctx.message.text;
         userStates.delete (ctx.from.id); // 3 пункт - очищення стану
-        ctx.reply (`Записав: ${state.title}, - ${state.season}, сезон - ${state.episode}. Готово!`); 
+    }
+
+    if (state.step === 'film') {
+        ctx.reply ('Записав: ${state.title}, - зупинився на ${state.time}. Записав! ');
+    } else{
+        ctx.reply (`Записав: ${state.title}, - ${state.season} сезон,  ${state.episode} серія - ${state.time}. Готово!`); 
     }
 });
 
