@@ -72,7 +72,7 @@ bot.on('text', (ctx) =>{
     if (state.step === 'ask_title') {
         state.titler = ctx.message.text;
         state.title = 'ask_type';
-        state.reply('Це фільм чи серіал?');
+        ctx.reply('Це фільм чи серіал?');
     return;
     }
     //якщо фільм:
