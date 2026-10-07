@@ -56,7 +56,7 @@ bot.command('registered', (ctx) =>{
 });
 
 //Вихід у будь-який момент
-bot.command('text', (ctx) =>{
+bot.command('cancel', (ctx) =>{
     userStates.delete(ctx.from.id);
     ctx.reply('Діалог скасовано');
 });
@@ -69,6 +69,7 @@ bot.on('text', (ctx) =>{
     return;
     }
     if (state.step === 'ask_title') {
+        state.titler = ctx.message.text;
         state.title = 'ask_title';
         state.reply('На якому сезоні?');
     return;
