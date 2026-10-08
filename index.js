@@ -61,6 +61,12 @@ bot.command('cancel', (ctx) =>{
     ctx.reply('Діалог скасовано');
 });
 
+//Команда для отримання chat id користувача
+bot.command('my_id', (ctx) =>{
+    ctx.reply(`Твій chat id: ${ctx.chat.id}`);
+});
+
+
 bot.on('text', (ctx) =>{
     const state = userStates.get(ctx.from.id);
 
