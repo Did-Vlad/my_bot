@@ -1,137 +1,189 @@
 const { Telegraf, Markup} = require('telegraf');
 const bot = new Telegraf('8745533068:AAEk-CGTGVBt9fYmRXDeBYhYeFpAlcoioA8');
+
+const userStates = new Map(); // стан діалогу для кожного користувача: userID -> {step: ...., дані}
+const vacationRequests = new Map(); //id запиту на відпустку  ->  дані запиту
+let requestCounter = 1;
+
+const STATUS_LABELS = {
+    peding: 'Очікуйте на рішення',
+    approved: 'Заявку погодженно',
+    declined: 'Заявку відхилено',
+};
+
+ //вираз для перевірки формату дати (YYYY-MM-DD)
+const date_regex = /^\d{4}-\d{2}-\d{2}$/;
+
 //Кнопкове меню.
 const mainMenu = Markup.keyboard([
-    ['🎬 Найкраще за місяць', '📊 Статус'],
+    ['Подати заявку', 'Мої заявки'],
     ['❓ Допомога'],
 ]).resize();
 
-//1. start - привітальне повідомлення яке зустрічає користувача + показ клавіатури.
-bot.start((ctx) => {
-    ctx.reply('Вітаю! Ласкаво прошу до Watcher, обери дію:', mainMenu);
-});
+// Спільні функції (для команд і кнопок)
+function startVacation(ctx) {
+    userStates.set(ctx.from.id, { step: 'ask_start', employeeChatId: ctx.chat.id });
+    ctx.reply('З якої дати відпустка? (формат ДД.ММ.РРРР, напр. 20.10.2026)');
+}
 
-//2. Progress - в майбутньому має виводити, прогрес перегляду
-//фільма чи серіала, поки нічого не виводить так, як немає даних. 
-bot.hears('📊 Статус', (ctx) => {
-    ctx.reply('Поки що дані не підключені....');
-});
+function showMyRequests(ctx) {
+    const mine = [...vacationRequests.entries()]
+        .filter(([, r]) => r.employeeChatId === ctx.chat.id);
 
-//3. help - виводить достпупні команди з коротким описом їх.
+    if (mine.length === 0) {
+        ctx.reply('У тебе ще немає заявок. Подай першу через /vacation.');
+        return;
+    }
+    const lines = mine.map(([id, r]) =>
+        `№${id}: ${r.start} — ${r.end} (${r.reason}) — ${STATUS_LABELS[r.status]}`
+    );
+    ctx.reply('Твої заявки:\n\n' + lines.join('\n'));
+}
+
 bot.hears('❓ Допомога', (ctx) => {
-    ctx.reply('Доступні команди:\n' +
-    '/status - поточний стан\n' +
-    '/topfilm - топ місяця\n' +
-    '/f1 - календар GP F1\n'+
-    '/my_watch - поточний прогрес\n' +
-    '/help - ця підказка\n');
+    ctx.reply(
+        'Доступні команди:\n' +
+        '/vacation - подати заявку на відпустку\n' +
+        '/my_requests - статус моїх заявок\n' +
+        '/cancel - скасувати поточний діалог\n' +
+        '/my_id - показати мій chat id\n' +
+        '/help -  підказка'
+    );
 });
 
-bot.command('help', (ctx) => {
-    ctx.reply('Доступні команди:\n' +
-    '/status - поточний стан\n' +
-    '/topfilm - топ місяця\n' +
-    '/f1 - календар GP F1\n'+
-    '/my_watch - поточний прогрес\n' +
-    '/help - ця підказка\n');
+// /start + меню
+bot.start((ctx) => {
+    ctx.reply('Вітаю! Це бот обліку відпусток IT-компанії. Обери дію:', mainMenu);
 });
 
-bot.command('my_watch', (ctx) => {
-    ctx.reply('Тут буде прогрес перегляду фільму чи серіалу, та відстеження на якій серії ти зупинився')
-});
+//Команди
+bot.command('help', showHelp);
+bot.command('vacation', startVacation);
+bot.command('my_requests', showMyRequests);
 
-bot.command('status', (ctx) => {
-    ctx.reply('Поки що дані не підключені....');
-}); 
-
-bot.command('topfilm', (ctx) =>{
-    ctx.reply('Тут буде топ фільмів/серіалів за місяць.');
-});
-
-const userStates = new Map();
-//Команда запуску діалогу 
-bot.command('registered', (ctx) =>{
-    userStates.set (ctx.from.id, {step: 'ask_title'});
-    ctx.reply ('Що дивишся зараз ?')
-});
-
-//Вихід у будь-який момент
-bot.command('cancel', (ctx) =>{
+// Вихід з діалогу у будь-який момент
+bot.command('cancel', (ctx) => {
     userStates.delete(ctx.from.id);
-    ctx.reply('Діалог скасовано');
+    ctx.reply('Діалог скасовано.');
 });
 
-//Команда для отримання chat id користувача
-bot.command('my_id', (ctx) =>{
+// Допоміжна: дізнатись свій chat id
+bot.command('my_id', (ctx) => {
     ctx.reply(`Твій chat id: ${ctx.chat.id}`);
 });
 
+// 3. Кнопки меню дублюють команди
+bot.hears(' Подати заявку', startVacation);
+bot.hears(' Мої заявки', showMyRequests);
+bot.hears(' Допомога', showHelp);
 
-bot.on('text', (ctx) =>{
+// 4. Кнопки HR: погодити / відхилити 
+function handleDecision(ctx, newStatus, icon, word) {
+
+    // Рішення може приймати тільки користувач з правами HR-а
+    if (ctx.from.id !== HR_CHAT_ID) {
+        ctx.answerCbQuery('Ця дія доступна тільки HR-менеджеру');
+        return;
+    }
+    const id = parseInt(ctx.match[1], 10);
+    const req = vacationRequests.get(id);
+    if (!req) {
+        ctx.answerCbQuery('Заявку не знайдено');
+        return;
+    }
+    req.status = newStatus;
+    ctx.answerCbQuery();
+    ctx.editMessageText(`${icon} ${word}: №${id}, ${req.start} — ${req.end}`);
+    bot.telegram.sendMessage(
+        req.employeeChatId,
+        `Твою заявку №${id} на відпустку (${req.start} — ${req.end}) ${word.toLowerCase()}.`
+    );
+}
+
+bot.action(/^approve_(\d+)$/, (ctx) => handleDecision(ctx, 'approved', '✅', 'Погоджено'));
+bot.action(/^decline_(\d+)$/, (ctx) => handleDecision(ctx, 'declined', '❌', 'Відхилено'));
+
+//  5. Загальний текстовий обробник: кроки діалогу
+bot.on('text', (ctx) => {
     const state = userStates.get(ctx.from.id);
 
-    if (!state){
-        ctx.reply('Не розпзнав команду, напишіть /help');
-    return;
+    if (!state) {
+        ctx.reply('Не розпізнав команду, напиши /help');
+        return;
     }
-    //користувач обирає, що записати: фільм чи серіал
-    if (state.step === 'ask_title') {
-    state.title = ctx.message.text;
-    state.step = 'ask_type';
-    ctx.reply('Це фільм чи серіал?');
-    return;
-    }
-    //якщо фільм:
-    if (state.step === 'ask_type'){
-        const answer = ctx.message.text.toLowerCase().trim();
-        const isFilm = answer === 'фільм' || answer === 'film' || answer === '/film';
-    if (isFilm) {
-        state.type = 'film';
-        state.step =' ask_time';
-        ctx.reply('На якому часі зупинився?');
-    }else{
-        state.type = 'series';
-        state.step = 'ask_season';
-        ctx.reply('На якому сезоні?');
-    }
-    if (answer === 'фільм'){
-        state.type = 'film';
-        state.step = 'ask_time';
-        ctx.reply('На якому часі зупинився');
-    } else {
-        //якщо серіал :
-        state.type = 'series';
-        state.step = 'ask_season';
-        ctx.reply('На якому сезоні?');
-    }
-    return;
 
+    //  дата початку
+    if (state.step === 'ask_start') {
+        if (!DATE_REGEX.test(ctx.message.text)) {
+            ctx.reply('Невірний формат. Напиши дату як ДД.ММ.РРРР, напр. 20.10.2026');
+            return;
+        }
+        state.start = ctx.message.text;
+        state.step = 'ask_end';
+        ctx.reply('По яку дату?');
+        return;
     }
-//якщо серіал, крок 1 - сезон: :
-    if (state.step === 'ask_season') {
-        state.season = ctx.message.text;
-        state.step = 'ask_episode';
-        ctx.reply('На якій серії?');
-    return;
+
+    //  дата кінця
+    if (state.step === 'ask_end') {
+        if (!DATE_REGEX.test(ctx.message.text)) {
+            ctx.reply('Невірний формат. Напиши дату як ДД.ММ.РРРР, напр. 27.10.2026');
+            return;
+        }
+        state.end = ctx.message.text;
+        state.step = 'ask_reason';
+        ctx.reply('Вкажи причину відпустки:');
+        return;
     }
-//якщо серіал, крок 2 -серія:
-    if (state.step === 'ask_episode') {
-        state.episode = ctx.message.text;
-        state.step = 'ask_time';
-        ctx.reply('На якому часі зупинився');
-    return;
+
+    // причина чому береться відпустка чи відгул
+    if (state.step === 'ask_reason') {
+        state.reason = ctx.message.text;
+        state.step = 'confirm';
+        ctx.reply(
+            `Перевір заявку:\n${state.start} — ${state.end}\nПричина: ${state.reason}\n\nВсе вірно? (так/ні)`
+        );
+        return;
     }
-    
-    if (state.step === 'ask_time'){
-        state.time = ctx.message.text;
-        userStates.delete (ctx.from.id);
-    }
-//повідомлення про збереження станів перегляду
-    if (state.step === 'film') {
-        ctx.reply(`Записав: ${state.title} — зупинився на ${state.time}. Готово!`); 
-     } else{
-        ctx.reply (`Записав: ${state.title}, - ${state.season} сезон,  ${state.episode} серія - ${state.time}. Готово!`); 
+
+    // Відповідь і відправка HR
+    if (state.step === 'confirm') {
+        const answer = ctx.message.text.toLowerCase().trim();
+
+        if (answer === 'так') {
+            const id = requestCounter++;
+            vacationRequests.set(id, {
+                employeeChatId: state.employeeChatId,
+                start: state.start,
+                end: state.end,
+                reason: state.reason,
+                status: 'pending',
+            });
+
+            bot.telegram.sendMessage(
+                HR_CHAT_ID,
+                `Нова заявка №${id} на відпустку:\n${state.start} — ${state.end}\nПричина: ${state.reason}`,
+                Markup.inlineKeyboard([
+                    Markup.button.callback(' Погодити', `approve_${id}`),
+                    Markup.button.callback(' Відхилити', `decline_${id}`),
+                ])
+            ).then(() => {
+                ctx.reply(`Заявку №${id} відправлено HR-менеджеру. Очікуй на рішення.`);
+            }).catch(() => {
+                vacationRequests.delete(id);
+                ctx.reply('Не вдалося відправити HR. Перевір HR_CHAT_ID і що HR натискав /start у боті.');
+            });
+        } else if (answer === 'ні') {
+            ctx.reply('Заявку скасовано.');
+        } else {
+            ctx.reply('Напиши «так» або «ні».');
+            return; // лишаємось на цьому кроці
+        }
+
+        userStates.delete(ctx.from.id);
+        return;
     }
 });
 
 bot.launch();
+console.log('Бот запущено');
