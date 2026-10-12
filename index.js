@@ -100,8 +100,36 @@ function handleDecision(ctx, newStatus, icon, word) {
     );
 }
 
-bot.action(/^approve_(\d+)$/, (ctx) => handleDecision(ctx, 'approved', '✅', 'Погоджено'));
-bot.action(/^decline_(\d+)$/, (ctx) => handleDecision(ctx, 'declined', '❌', 'Відхилено'));
+bot.action(/^approve_(\d+)$/, (ctx) => handleDecision(ctx, 'approved', 'Погоджено'));
+bot.action(/^decline_(\d+)$/, (ctx) => handleDecision(ctx, 'declined', 'Відхилено'));
+// Комплексна команда атестації співробітника (для HRM-системи)
+
+bot.command('review', (ctx) => {
+  const parts = ctx.message.text.split(' ');
+  const kpi = parseFloat(parts[1]);       // 1. Приймає число KPI у відсотках
+  const experience = parseFloat(parts[2]); // Додатковий показник стаж у місяцях
+
+  // 4. Обробка помилок вводу
+  if (isNaN(kpi) || isNaN(experience)) {
+    ctx.reply('Помилка вводу! Введіть команду у форматі:\n/review <kpi_%> <стаж місяців>\n Приклад: /review 85 12');
+    return;
+  }
+
+  // 3. Комбінована умова
+  if ((kpi >= 90) && (experience >= 12)) {
+    ctx.reply('Високий результат і стаж: кандидат повністю готовий до підвищення (Senior-рівень)!');
+  } else if ((kpi >= 90) || (experience >= 12)) {
+    ctx.reply(' Добре: є або високий KPI, або достатній стаж. Потребує доопрацювання інших критеріїв.');
+  } 
+  // 2. if / else if
+  else if (kpi >= 70) {
+    ctx.reply(' Стабільна робота, показник у межах норми компанії.');
+  } else if (kpi >= 40) {
+    ctx.reply(' Показник нижче норми, потрібен додатковий моніторинг.');
+  } else {
+    ctx.reply(' Критично низький показник! Терміновий розбір ситуації з HR-менеджером.');
+  }
+});
 
 //  5. Загальний текстовий обробник: кроки діалогу
 bot.on('text', (ctx) => {
@@ -177,7 +205,7 @@ bot.on('text', (ctx) => {
             ctx.reply('Заявку скасовано.');
         } else {
             ctx.reply('Напиши «так» або «ні».');
-            return; // лишаємось на цьому кроці
+            return; 
         }
 
         userStates.delete(ctx.from.id);
