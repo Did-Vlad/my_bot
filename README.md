@@ -1,6 +1,6 @@
 # WatchTrack Bot
 
-BOT_TOKEN = 8745533068:AAEk-CGTGVBt9fYmRXDeBYhYeFpAlcoioA8
+BOT_TOKEN =)
 
 Telegram-бот на Node.js (Telegraf) для обліку перегляду фільмів/серіалів і нагадувань про Гран-прі F1.
 
