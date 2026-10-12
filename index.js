@@ -10,7 +10,7 @@ let requestCounter = 1;
 
 const STATUS_LABELS = {
     pending: 'Очікуйте на рішення',
-    approved: 'Заявку погоджено',
+    approved: 'Заявку погоджено', 
     declined: 'Заявку відхилено',
 };
 
