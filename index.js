@@ -33,7 +33,7 @@ function showMyRequests(ctx) {
         .filter(([, r]) => r.employeeChatId === ctx.chat.id);
 
     if (mine.length === 0) {
-        ctx.reply('У тебе ще немає заявок. Подай першу через /vacation.');
+        ctx.reply('У тебе ще немає заявок. Подай її через команду /vacation.');
         return;
     }
     const lines = mine.map(([id, r]) =>
