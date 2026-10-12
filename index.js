@@ -325,19 +325,26 @@ state.step = 'ask_start';
                 status: 'pending',
             });
 
-            bot.telegram.sendMessage(
-                HR_CHAT_ID,
-                `Нова заявка №${id} на відпустку:\n${state.start} — ${state.end}\nПричина: ${state.reason}`,
-                Markup.inlineKeyboard([
-                    Markup.button.callback('Погодити', `approve_${id}`),
-                    Markup.button.callback('Відхилити', `decline_${id}`),
-                ])
-            ).then(() => {
+            let sent = false;
+            try {
+                await bot.telegram.sendMessage(
+                    HR_CHAT_ID,
+                    `Нова заявка №${id} на відпустку:\n${state.start} — ${state.end}\nПричина: ${state.reason}`,
+                    Markup.inlineKeyboard([
+                        Markup.button.callback('Погодити', `approve_${id}`),
+                        Markup.button.callback('Відхилити', `decline_${id}`),
+                    ])
+                );
+                sent = true;
+            } catch (error) {
+                console.error('Невдалось відправити HR:', error);
+            }
+            if (sent) {
                 ctx.reply(`Заявку №${id} відправлено HR-менеджеру. Очікуй на рішення.`);
-            }).catch(() => {
+            } else {
                 vacationRequests.delete(id);
                 ctx.reply('Не вдалося відправити HR. Перевір HR_CHAT_ID і що HR натискав /start у боті.');
-            });
+            }
         } else if (answer === 'ні') {
             ctx.reply('Заявку скасовано.');
         } else {
