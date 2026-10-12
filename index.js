@@ -122,8 +122,8 @@ bot.command('update_profile', (ctx) => {
     userStates.set(ctx.from.id, { step: 'ask_first_name',
     profileOnly: true,
     employeeChatId: ctx.chat.id });
- 
-     });
+
+});
 ctx.reply ('Оновлення даних. Введи своє ім\'я:');
     
 
@@ -248,7 +248,7 @@ bot.on('text', async (ctx) => {
 
    // Інакше продовжуємо подачу заявки
 state.step = 'ask_start';
-  await ctx.reply('Дані збережено. З якої дати відпустка? (формат ДД.ММ.РРРР, напр. 20.10.2026)',
+  await ctx.reply('Дані збережено. З якої дати відпустка? (формат ДД.ММ.РРРР, прикл. 20.10.2026)',
      mainMenu);
  return;
 }
@@ -256,7 +256,7 @@ state.step = 'ask_start';
     if (state.step === 'ask_kpi') {
         const kpi = parseFloat(ctx.message.text.replace(',', '.'));
         if (isNaN(kpi) || kpi < 0 || kpi > 100) {
-            ctx.reply('Введи KPI числом від 0 до 100, напр. 85');
+            ctx.reply('Введи KPI числом від 0 до 100, прикл. 85');
             return;
         }
         state.kpi = kpi;
@@ -269,7 +269,7 @@ state.step = 'ask_start';
     if (state.step === 'ask_experience') {
         const experience = parseFloat(ctx.message.text.replace(',', '.'));
         if (isNaN(experience) || experience < 0) {
-            ctx.reply('Введи стаж числом місяців, напр. 12');
+            ctx.reply('Введи стаж числом місяців, прикл. 12');
             return;
         }
         userStates.delete(ctx.from.id);
@@ -280,7 +280,7 @@ state.step = 'ask_start';
     // дата початку
     if (state.step === 'ask_start') {
         if (!DATE_REGEX.test(ctx.message.text)) {
-            ctx.reply('Невірний формат. Напиши дату як ДД.ММ.РРРР, напр. 20.10.2026');
+            ctx.reply('Невірний формат. Напиши дату як ДД.ММ.РРРР, прикл. 20.10.2026');
             return;
         }
         state.start = ctx.message.text;
@@ -292,7 +292,7 @@ state.step = 'ask_start';
     // дата кінця
     if (state.step === 'ask_end') {
         if (!DATE_REGEX.test(ctx.message.text)) {
-            ctx.reply('Невірний формат. Напиши дату як ДД.ММ.РРРР, напр. 27.10.2026');
+            ctx.reply('Невірний формат. Напиши дату як ДД.ММ.РРРР, прикл. 27.10.2026');
             return;
         }
         state.end = ctx.message.text;
@@ -359,7 +359,7 @@ state.step = 'ask_start';
     async function newFunction() {
         state.step = 'ask_start';
         await ctx.reply(
-            'Дані збережено. З якої дати відпустка? (формат ДД.ММ.РРРР, напр. 20.10.2026)',
+            'Дані збережено. З якої дати відпустка? (формат ДД.ММ.РРРР, прикл. 20.10.2026)',
             mainMenu
         );
         return;
