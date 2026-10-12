@@ -1,23 +1,25 @@
-const { Telegraf, Markup} = require('telegraf');
+const { Telegraf, Markup } = require('telegraf');
 const bot = new Telegraf('8823090643:AAFuwMeswOXrc6IiFf2MMw0JsUUQjB4zMPM');
 
-const userStates = new Map(); // стан діалогу для кожного користувача: userID -> {step: ...., дані}
-const vacationRequests = new Map(); //id запиту на відпустку  ->  дані запиту
+const HR_CHAT_ID = 0; // сюди chat id другого акаунту (дізнаєшся через /my_id)
+
+const userStates = new Map(); // стан діалогу: userID -> {step: ..., дані}
+const vacationRequests = new Map(); // id заявки -> дані заявки
 let requestCounter = 1;
 
 const STATUS_LABELS = {
-    peding: 'Очікуйте на рішення',
-    approved: 'Заявку погодженно',
+    pending: 'Очікуйте на рішення',
+    approved: 'Заявку погоджено',
     declined: 'Заявку відхилено',
 };
 
- //вираз для перевірки формату дати (YYYY-MM-DD)
-const date_regex = /^\d{4}-\d{2}-\d{2}$/;
+// вираз для перевірки формату дати (ДД.ММ.РРРР)
+const DATE_REGEX = /^\d{2}\.\d{2}\.\d{4}$/;
 
-//Кнопкове меню.
+// Кнопкове меню
 const mainMenu = Markup.keyboard([
     ['Подати заявку', 'Мої заявки'],
-    ['❓ Допомога'],
+    ['Допомога'],
 ]).resize();
 
 // Спільні функції (для команд і кнопок)
@@ -40,24 +42,37 @@ function showMyRequests(ctx) {
     ctx.reply('Твої заявки:\n\n' + lines.join('\n'));
 }
 
-bot.hears('❓ Допомога', (ctx) => {
-    ctx.reply(
-        'Доступні команди:\n' +
-        '/vacation - подати заявку на відпустку\n' +
-        '/my_requests - статус моїх заявок\n' +
-        '/cancel - скасувати поточний діалог\n' +
-        '/my_id - показати мій chat id\n' +
-        '/help -  підказка'
-    );
-});
-
 // /start + меню
 bot.start((ctx) => {
     ctx.reply('Вітаю! Це бот обліку відпусток IT-компанії. Обери дію:', mainMenu);
 });
 
-//Команди
-bot.command('help', showHelp);
+// Довідка: команда і кнопка
+bot.command('help', (ctx) => {
+    ctx.reply(
+        'Доступні команди:\n' +
+        '/vacation - подати заявку на відпустку\n' +
+        '/my_requests - статус моїх заявок\n' +
+        '/review <kpi_%> <стаж місяців> - атестація співробітника\n' +
+        '/cancel - скасувати поточний діалог\n' +
+        '/my_id - показати мій chat id\n' +
+        '/help - ця підказка'
+    );
+});
+
+bot.hears('Допомога', (ctx) => {
+    ctx.reply(
+        'Доступні команди:\n' +
+        '/vacation - подати заявку на відпустку\n' +
+        '/my_requests - статус моїх заявок\n' +
+        '/review <kpi_%> <стаж місяців> - атестація співробітника\n' +
+        '/cancel - скасувати поточний діалог\n' +
+        '/my_id - показати мій chat id\n' +
+        '/help - ця підказка'
+    );
+});
+
+// Команди
 bot.command('vacation', startVacation);
 bot.command('my_requests', showMyRequests);
 
@@ -72,15 +87,13 @@ bot.command('my_id', (ctx) => {
     ctx.reply(`Твій chat id: ${ctx.chat.id}`);
 });
 
-// 3. Кнопки меню дублюють команди
-bot.hears(' Подати заявку', startVacation);
-bot.hears(' Мої заявки', showMyRequests);
-bot.hears(' Допомога', showHelp);
+// Кнопки меню дублюють команди (текст має збігатись з підписом кнопки)
+bot.hears('Подати заявку', startVacation);
+bot.hears('Мої заявки', showMyRequests);
 
-// 4. Кнопки HR: погодити / відхилити 
-function handleDecision(ctx, newStatus, icon, word) {
-
-    // Рішення може приймати тільки користувач з правами HR-а
+// Кнопки HR: погодити / відхилити
+function handleDecision(ctx, newStatus, word) {
+    // Рішення може приймати тільки користувач з правами HR
     if (ctx.from.id !== HR_CHAT_ID) {
         ctx.answerCbQuery('Ця дія доступна тільки HR-менеджеру');
         return;
@@ -93,7 +106,7 @@ function handleDecision(ctx, newStatus, icon, word) {
     }
     req.status = newStatus;
     ctx.answerCbQuery();
-    ctx.editMessageText(`${icon} ${word}: №${id}, ${req.start} — ${req.end}`);
+    ctx.editMessageText(`${word}: №${id}, ${req.start} — ${req.end}`);
     bot.telegram.sendMessage(
         req.employeeChatId,
         `Твою заявку №${id} на відпустку (${req.start} — ${req.end}) ${word.toLowerCase()}.`
@@ -102,36 +115,36 @@ function handleDecision(ctx, newStatus, icon, word) {
 
 bot.action(/^approve_(\d+)$/, (ctx) => handleDecision(ctx, 'approved', 'Погоджено'));
 bot.action(/^decline_(\d+)$/, (ctx) => handleDecision(ctx, 'declined', 'Відхилено'));
+
 // Комплексна команда атестації співробітника (для HRM-системи)
-
 bot.command('review', (ctx) => {
-  const parts = ctx.message.text.split(' ');
-  const kpi = parseFloat(parts[1]);       // 1. Приймає число KPI у відсотках
-  const experience = parseFloat(parts[2]); // Додатковий показник стаж у місяцях
+    const parts = ctx.message.text.split(' ');
+    const kpi = parseFloat(parts[1]);        // 1. Приймає число KPI у відсотках
+    const experience = parseFloat(parts[2]); // Додатковий показник: стаж у місяцях
 
-  // 4. Обробка помилок вводу
-  if (isNaN(kpi) || isNaN(experience)) {
-    ctx.reply('Помилка вводу! Введіть команду у форматі:\n/review <kpi_%> <стаж місяців>\n Приклад: /review 85 12');
-    return;
-  }
+    // 4. Обробка помилок вводу
+    if (isNaN(kpi) || isNaN(experience)) {
+        ctx.reply('Помилка вводу! Введіть команду у форматі:\n/review <kpi_%> <стаж місяців>\nПриклад: /review 85 12');
+        return;
+    }
 
-  // 3. Комбінована умова
-  if ((kpi >= 90) && (experience >= 12)) {
-    ctx.reply('Високий результат і стаж: кандидат повністю готовий до підвищення (Senior-рівень)!');
-  } else if ((kpi >= 90) || (experience >= 12)) {
-    ctx.reply(' Добре: є або високий KPI, або достатній стаж. Потребує доопрацювання інших критеріїв.');
-  } 
-  // 2. if / else if
-  else if (kpi >= 70) {
-    ctx.reply(' Стабільна робота, показник у межах норми компанії.');
-  } else if (kpi >= 40) {
-    ctx.reply(' Показник нижче норми, потрібен додатковий моніторинг.');
-  } else {
-    ctx.reply(' Критично низький показник! Терміновий розбір ситуації з HR-менеджером.');
-  }
+    // 3. Комбінована умова
+    if ((kpi >= 90) && (experience >= 12)) {
+        ctx.reply('Високий результат і стаж: кандидат повністю готовий до підвищення (Senior-рівень)!');
+    } else if ((kpi >= 90) || (experience >= 12)) {
+        ctx.reply('Добре: є або високий KPI, або достатній стаж. Потребує доопрацювання інших критеріїв.');
+    }
+    // 2. if / else if
+    else if (kpi >= 70) {
+        ctx.reply('Стабільна робота, показник у межах норми компанії.');
+    } else if (kpi >= 40) {
+        ctx.reply('Показник нижче норми, потрібен додатковий моніторинг.');
+    } else {
+        ctx.reply('Критично низький показник! Терміновий розбір ситуації з HR-менеджером.');
+    }
 });
 
-//  5. Загальний текстовий обробник: кроки діалогу
+// 5. Загальний текстовий обробник: кроки діалогу (ЗАВЖДИ останній)
 bot.on('text', (ctx) => {
     const state = userStates.get(ctx.from.id);
 
@@ -140,7 +153,7 @@ bot.on('text', (ctx) => {
         return;
     }
 
-    //  дата початку
+    // дата початку
     if (state.step === 'ask_start') {
         if (!DATE_REGEX.test(ctx.message.text)) {
             ctx.reply('Невірний формат. Напиши дату як ДД.ММ.РРРР, напр. 20.10.2026');
@@ -152,7 +165,7 @@ bot.on('text', (ctx) => {
         return;
     }
 
-    //  дата кінця
+    // дата кінця
     if (state.step === 'ask_end') {
         if (!DATE_REGEX.test(ctx.message.text)) {
             ctx.reply('Невірний формат. Напиши дату як ДД.ММ.РРРР, напр. 27.10.2026');
@@ -164,7 +177,7 @@ bot.on('text', (ctx) => {
         return;
     }
 
-    // причина чому береться відпустка чи відгул
+    // причина відпустки чи відгулу
     if (state.step === 'ask_reason') {
         state.reason = ctx.message.text;
         state.step = 'confirm';
@@ -174,7 +187,7 @@ bot.on('text', (ctx) => {
         return;
     }
 
-    // Відповідь і відправка HR
+    // підтвердження і відправка HR
     if (state.step === 'confirm') {
         const answer = ctx.message.text.toLowerCase().trim();
 
@@ -192,8 +205,8 @@ bot.on('text', (ctx) => {
                 HR_CHAT_ID,
                 `Нова заявка №${id} на відпустку:\n${state.start} — ${state.end}\nПричина: ${state.reason}`,
                 Markup.inlineKeyboard([
-                    Markup.button.callback(' Погодити', `approve_${id}`),
-                    Markup.button.callback(' Відхилити', `decline_${id}`),
+                    Markup.button.callback('Погодити', `approve_${id}`),
+                    Markup.button.callback('Відхилити', `decline_${id}`),
                 ])
             ).then(() => {
                 ctx.reply(`Заявку №${id} відправлено HR-менеджеру. Очікуй на рішення.`);
@@ -205,7 +218,7 @@ bot.on('text', (ctx) => {
             ctx.reply('Заявку скасовано.');
         } else {
             ctx.reply('Напиши «так» або «ні».');
-            return; 
+            return;
         }
 
         userStates.delete(ctx.from.id);
