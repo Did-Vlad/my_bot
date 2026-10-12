@@ -1,5 +1,5 @@
 const { Telegraf, Markup } = require('telegraf');
-const bot = new Telegraf('ТВІЙ_ТОКЕН');
+const bot = new Telegraf('8823090643:AAFuwMeswOXrc6IiFf2MMw0JsUUQjB4zMPM');
 
 const HR_CHAT_ID = 0; // сюди chat id другого акаунту (дізнаєшся через /my_id)
 
@@ -19,7 +19,7 @@ const DATE_REGEX = /^\d{2}\.\d{2}\.\d{4}$/;
 // Кнопкове меню
 const mainMenu = Markup.keyboard([
     ['Подати заявку', 'Мої заявки'],
-    ['Допомога'],
+    ['Моє KPI', 'Допомога'],
 ]).resize();
 
 // Спільні функції (для команд і кнопок)
@@ -42,6 +42,31 @@ function showMyRequests(ctx) {
     ctx.reply('Твої заявки:\n\n' + lines.join('\n'));
 }
 
+// Спільна логіка оцінки для /review і кнопки "Моє KPI"
+function evaluateReview(kpi, experience) {
+if ((kpi >= 90) && (experience >= 12)) {
+    return `KPI ${kpi}% і стаж ${experience} міс. відповідають вимогам.\n` +
+               'Рекомендація: розглянути підвищення до Senior-рівня.';
+
+} else if (kpi >= 90) {
+    return `KPI ${kpi}% високий, але стаж ${experience} міс. менший за 12.\n` +
+               'Рекомендація: повторна атестація, коли стаж сягне року.';
+
+} else if (experience >= 12) {
+    return `Стаж ${experience} міс. достатній, але KPI ${kpi}% нижчий за 90%.\n` +
+               'Рекомендація: підвищити результативність до наступної атестації.';
+    
+} else if (kpi >= 70) {
+    return `KPI ${kpi}%: у межах норми компанії. Підвищення поки не розглядається.`;
+    
+} else if (kpi >= 40) {
+    return `KPI ${kpi}%: нижче норми. Потрібен додатковий моніторинг.`;
+
+} else {
+        return `KPI ${kpi}%: критично низький. Потрібна розмова з HR-менеджером.`;
+    }
+}
+
 // /start + меню
 bot.start((ctx) => {
     ctx.reply('Вітаю! Це бот обліку відпусток IT-компанії. Обери дію:', mainMenu);
@@ -56,7 +81,8 @@ bot.command('help', (ctx) => {
         '/review <kpi_%> <стаж місяців> - атестація співробітника\n' +
         '/cancel - скасувати поточний діалог\n' +
         '/my_id - показати мій chat id\n' +
-        '/help - ця підказка'
+        '/help - ця підказка\n\n' +
+        'Кнопка "Моє KPI" - те саме, що /review, але покроково'
     );
 });
 
@@ -68,7 +94,8 @@ bot.hears('Допомога', (ctx) => {
         '/review <kpi_%> <стаж місяців> - атестація співробітника\n' +
         '/cancel - скасувати поточний діалог\n' +
         '/my_id - показати мій chat id\n' +
-        '/help - ця підказка'
+        '/help - ця підказка\n\n' +
+        'Кнопка "Моє KPI" - те саме, що /review, але покроково'
     );
 });
 
@@ -87,9 +114,29 @@ bot.command('my_id', (ctx) => {
     ctx.reply(`Твій chat id: ${ctx.chat.id}`);
 });
 
+// Команда атестації співробітника (для HRM-системи)
+bot.command('review', (ctx) => {
+    const parts = ctx.message.text.split(' ');
+    const kpi = parseFloat(parts[1]);        // KPI у відсотках
+    const experience = parseFloat(parts[2]); // стаж у місяцях
+
+    // Обробка помилок вводу
+    if (isNaN(kpi) || isNaN(experience)) {
+        ctx.reply('Помилка вводу! Введіть команду у форматі:\n/review <kpi_%> <стаж місяців>\nПриклад: /review 85 12');
+        return;
+    }
+    ctx.reply(evaluateReview(kpi, experience));
+});
+
 // Кнопки меню дублюють команди (текст має збігатись з підписом кнопки)
 bot.hears('Подати заявку', startVacation);
 bot.hears('Мої заявки', showMyRequests);
+
+// Кнопка "Моє KPI" запускає діалог
+bot.hears('Моє KPI', (ctx) => {
+    userStates.set(ctx.from.id, { step: 'ask_kpi' });
+    ctx.reply('Введи свій KPI у відсотках (напр. 85):');
+});
 
 // Кнопки HR: погодити / відхилити
 function handleDecision(ctx, newStatus, word) {
@@ -116,51 +163,37 @@ function handleDecision(ctx, newStatus, word) {
 bot.action(/^approve_(\d+)$/, (ctx) => handleDecision(ctx, 'approved', 'Погоджено'));
 bot.action(/^decline_(\d+)$/, (ctx) => handleDecision(ctx, 'declined', 'Відхилено'));
 
-// Комплексна команда атестації співробітника (для HRM-системи)
-bot.command('review', (ctx) => {
-    const parts = ctx.message.text.split(' ');
-    const kpi = parseFloat(parts[1]);        // 1. Приймає число KPI у відсотках
-    const experience = parseFloat(parts[2]); // Додатковий показник: стаж у місяцях
-
-    // 4. Обробка помилок вводу
-    if (isNaN(kpi) || isNaN(experience)) {
-        ctx.reply('Помилка вводу! Введіть команду у форматі:\n/review <kpi_%> <стаж місяців>\nПриклад: /review 85 12');
-        return;
-    }
-
-    // 3. Комбінована умова: обидва показники високі
-    if ((kpi >= 90) && (experience >= 12)) {
-        ctx.reply(
-            `KPI ${kpi}% і стаж ${experience} міс. відповідають вимогам.\n` +
-            'Рекомендація: розглянути підвищення до Senior-рівня.'
-        );
-    // Тільки один з двох показників високий
-    } else if (kpi >= 90) {
-        ctx.reply(
-            `KPI ${kpi}% високий, але стаж ${experience} міс. менший за 12.\n` +
-            'Рекомендація: повторна атестація, коли стаж сягне року.'
-        );
-    } else if (experience >= 12) {
-        ctx.reply(
-            `Стаж ${experience} міс. достатній, але KPI ${kpi}% нижчий за 90%.\n` +
-            'Рекомендація: підвищити результативність до наступної атестації.'
-        );
-    // 2. if / else if: далі оцінка лише за KPI
-    } else if (kpi >= 70) {
-        ctx.reply(`KPI ${kpi}%: у межах норми компанії. Підвищення поки не розглядається.`);
-    } else if (kpi >= 40) {
-        ctx.reply(`KPI ${kpi}%: нижче норми. Потрібен додатковий моніторинг.`);
-    } else {
-        ctx.reply(`KPI ${kpi}%: критично низький. Потрібна розмова з HR-менеджером.`);
-    }
-});
-
-// 5. Загальний текстовий обробник: кроки діалогу (ЗАВЖДИ останній)
+// Загальний текстовий обробник: кроки діалогів (ЗАВЖДИ останній)
 bot.on('text', (ctx) => {
     const state = userStates.get(ctx.from.id);
 
     if (!state) {
         ctx.reply('Не розпізнав команду, напиши /help');
+        return;
+    }
+
+    // KPI
+    if (state.step === 'ask_kpi') {
+        const kpi = parseFloat(ctx.message.text.replace(',', '.'));
+        if (isNaN(kpi) || kpi < 0 || kpi > 100) {
+            ctx.reply('Введи KPI числом від 0 до 100, напр. 85');
+            return;
+        }
+        state.kpi = kpi;
+        state.step = 'ask_experience';
+        ctx.reply('Скільки місяців стажу? (напр. 12)');
+        return;
+    }
+
+    // стаж і результат
+    if (state.step === 'ask_experience') {
+        const experience = parseFloat(ctx.message.text.replace(',', '.'));
+        if (isNaN(experience) || experience < 0) {
+            ctx.reply('Введи стаж числом місяців, напр. 12');
+            return;
+        }
+        userStates.delete(ctx.from.id);
+        ctx.reply(evaluateReview(state.kpi, experience));
         return;
     }
 
