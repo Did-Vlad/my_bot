@@ -5,6 +5,7 @@ const HR_CHAT_ID = 0; // сюди chat id другого акаунту (діз�
 
 const userStates = new Map(); // стан діалогу: userID -> {step: ..., дані}
 const vacationRequests = new Map(); // id заявки -> дані заявки
+const profiles = new Map(); //UserID ->{firstName, lastName, role} 
 let requestCounter = 1;
 
 const STATUS_LABELS = {
@@ -13,8 +14,14 @@ const STATUS_LABELS = {
     declined: 'Заявку відхилено',
 };
 
+//Доступні ролі 
+const roles = ['Розробник', 'Тестувальник','PM', 'DevOps', 'HR-Менеджер'];
+
 // вираз для перевірки формату дати (ДД.ММ.РРРР)
 const DATE_REGEX = /^\d{2}\.\d{2}\.\d{4}$/;
+
+//Вираз для імені/призвіща, 2-30 символів
+const Name_Regex = /^[A-Za-zА-Яа-яІіЇїЄєҐґ'’-]{2,30}$/;
 
 // Кнопкове меню
 const mainMenu = Markup.keyboard([
@@ -22,10 +29,17 @@ const mainMenu = Markup.keyboard([
     ['Моє KPI', 'Допомога'],
 ]).resize();
 
-// Спільні функції (для команд і кнопок)
+// Спільні функції для команд і кнопок
 function startVacation(ctx) {
     userStates.set(ctx.from.id, { step: 'ask_start', employeeChatId: ctx.chat.id });
     ctx.reply('З якої дати відпустка? (формат ДД.ММ.РРРР, напр. 20.10.2026)');
+}
+
+// якщо даних про співробітника ще немає
+if (!profile){
+    userStates.set(ctx.from.id, { step: 'ask_start', employeeChatId: ctx.chat.id });
+    ctx.reply('Перед подачею заявки, введи своє ім\'я та прізвище\nВведи своє ім\'я:');
+    return;
 }
 
 function showMyRequests(ctx) {
@@ -42,7 +56,7 @@ function showMyRequests(ctx) {
     ctx.reply('Твої заявки:\n\n' + lines.join('\n'));
 }
 
-// Спільна логіка оцінки для /review і кнопки "Моє KPI"
+// Логіка оцінки для /review і кнопки "Моє KPI"
 function evaluateReview(kpi, experience) {
 if ((kpi >= 90) && (experience >= 12)) {
     return `KPI ${kpi}% і стаж ${experience} міс. відповідають вимогам.\n` +
@@ -102,6 +116,16 @@ bot.hears('Допомога', (ctx) => {
 // Команди
 bot.command('vacation', startVacation);
 bot.command('my_requests', showMyRequests);
+
+//зміна інформації про себе
+bot.command('update_profile', (ctx) => {
+    userStates.set(ctx.from.id, { step: 'ask_first_name',
+    profileOnly: true,
+    employeeChatId: ctx.chat.id });
+ 
+     });
+ctx.reply ('Оновлення даних. Введи своє ім\'я:');
+    
 
 // Вихід з діалогу у будь-який момент
 bot.command('cancel', (ctx) => {
@@ -164,7 +188,7 @@ bot.action(/^approve_(\d+)$/, (ctx) => handleDecision(ctx, 'approved', 'Пого
 bot.action(/^decline_(\d+)$/, (ctx) => handleDecision(ctx, 'declined', 'Відхилено'));
 
 // Загальний текстовий обробник: кроки діалогів (ЗАВЖДИ останній)
-bot.on('text', (ctx) => {
+bot.on('text', async (ctx) => {
     const state = userStates.get(ctx.from.id);
 
     if (!state) {
@@ -172,6 +196,62 @@ bot.on('text', (ctx) => {
         return;
     }
 
+    // try/catch для обробки помилок в кроках: будь-яка несподівана помилка НЕ "вбиває" бота
+    try {
+        // ім'я
+        if (state.step === 'ask_first_name') {
+            if (!Name_Regex.test(ctx.message.text.trim())) {
+                await ctx.reply("Ім'я має містити лише літери (2-30 символів). Спробуй ще раз:");
+                return;
+            }
+            state.firstname = ctx.message.text.trim();
+            state.step = 'ask_last_name';
+            await ctx.reply("Введи своє прізвище:");
+            return;
+        }
+
+        // прізвище
+        if (state.step === 'ask_last_name') {
+            if (!Name_Regex.test(ctx.message.text.trim())) {
+                await ctx.reply("Прізвище має містити лише літери (2-30 символів). Спробуй ще раз:");
+                return;
+            }
+            state.lastname = ctx.message.text.trim();
+            state.step = 'ask_role';
+            await ctx.reply("Введи свою роль кнопкою нижче");
+            return;
+        }
+    } catch (error) {
+        console.error('Text handler error:', error);
+        await ctx.reply('Сталася помилка. Спробуй ще раз.');
+        return;
+    }
+    
+        //роль
+ if (state.step === 'ask_role') {
+     if (!ROLES.includes(ctx.message.text)) {
+      await ctx.reply('Обери роль однією з кнопок нижче.');
+      return;
+  }
+    profiles.set(ctx.from.id, {
+    firstName: state.firstName,
+    lastName: state.lastName,
+     role: ctx.message.text,
+    });
+
+ // Якщо це лише оновлення профілю, на цьому все
+ if (state.profileOnly) {
+    userStates.delete(ctx.from.id);
+  await ctx.reply('Дані збережено.', mainMenu);
+  return;
+ }
+
+   // Інакше продовжуємо подачу заявки
+state.step = 'ask_start';
+  await ctx.reply('Дані збережено. З якої дати відпустка? (формат ДД.ММ.РРРР, напр. 20.10.2026)',
+     mainMenu);
+ return;
+}
     // KPI
     if (state.step === 'ask_kpi') {
         const kpi = parseFloat(ctx.message.text.replace(',', '.'));
@@ -268,7 +348,16 @@ bot.on('text', (ctx) => {
         userStates.delete(ctx.from.id);
         return;
     }
+
+    async function newFunction() {
+        state.step = 'ask_start';
+        await ctx.reply(
+            'Дані збережено. З якої дати відпустка? (формат ДД.ММ.РРРР, напр. 20.10.2026)',
+            mainMenu
+        );
+        return;
+    }
 });
 
 bot.launch();
-console.log('Бот запущено');
+console.log('Бот працює');
