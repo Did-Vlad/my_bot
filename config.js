@@ -2,6 +2,7 @@ require('dotenv').config();
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const HR_CHAT_ID = Number(process.env.HR_CHAT_ID);
+console.log('BOT_TOKEN:', BOT_TOKEN);
 
 const BOT_COMMANDS = [
   { command: 'start', description: 'Почати роботу' },
