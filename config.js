@@ -3,6 +3,7 @@ require('dotenv').config();
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const HR_CHAT_ID = Number(process.env.HR_CHAT_ID);
 
+const ROLES = ['Розробник', 'Тестувальник', 'PM', 'DevOps', 'HR-Менеджер'];
 
 const BOT_COMMANDS = [
   { command: 'start', description: 'Почати роботу' },
