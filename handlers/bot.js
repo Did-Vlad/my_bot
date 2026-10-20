@@ -5,6 +5,11 @@ const registerHr = require('./handlers/hr');
 const registerCalendar = require('./handlers/calendar');
 const registerDialog = require('./handlers/dialog');
 
+if (!BOT_TOKEN) {
+  console.error('BOT_TOKEN не задано. Перевір файл .env');
+  process.exit(1);
+}
+
 const bot = new Telegraf(BOT_TOKEN);
 
 registerCommands(bot);
@@ -14,13 +19,17 @@ registerDialog(bot);
 
 // Остання сітка: помилки всередині обробників
 bot.catch((err, ctx) => {
-  console.log(`Помилка для ${ctx.updateType}:`, err);
+  console.error(`Помилка для ${ctx.updateType}:`, err);
   ctx.reply('Ой, щось пішло не так. Спробуй ще раз.').catch((error) => {
-    console.log('Не вдалося надіслати повідомлення про помилку:', error.message);
+    console.error('Не вдалося надіслати повідомлення про помилку:', error.message);
   });
 });
 
-// Запуск бота теж ризикована операція (неправильний токен -> 401)
+// Коректна зупинка по Ctrl+C
+process.once('SIGINT', () => bot.stop('SIGINT'));
+process.once('SIGTERM', () => bot.stop('SIGTERM'));
+
+// Запуск бота (неправильний токен -> 401)
 async function main() {
   try {
     await bot.telegram.setMyCommands(BOT_COMMANDS); // меню "/" у Telegram
