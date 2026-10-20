@@ -1,7 +1,6 @@
 const { HR_CHAT_ID, ROLES } = require('../config');
-const { userStates, profiles, vacationRequests, nextRequestId, saveProfiles } = require('../state');
 const { mainMenu, rolesMenu, decisionButtons } = require('../keyboards');
-const { userStates, profiles, vacationRequests, nextRequestId } = require('../state');
+const { userStates, profiles, vacationRequests, nextRequestId, saveProfiles } = require('../state');
 const { parseNumber, isNonEmpty, isInRange, isValidName } = require('../utils/validators');
 const { evaluateReview } = require('../utils/review');
 const { startCalendar } = require('./calendar');
