@@ -12,10 +12,10 @@ if (!BOT_TOKEN) {
 
 const bot = new Telegraf(BOT_TOKEN);
 
-//registerCommands(bot);
-//registerHr(bot);
-//registerCalendar(bot);
-//registerDialog(bot);
+registerCommands(bot);
+registerHr(bot);
+registerCalendar(bot);
+registerDialog(bot);
 
 // Остання сітка: помилки всередині обробників
 bot.catch((err, ctx) => {
