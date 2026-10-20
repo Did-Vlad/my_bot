@@ -1,4 +1,5 @@
 const { HR_CHAT_ID, ROLES } = require('../config');
+const { userStates, profiles, vacationRequests, nextRequestId, saveProfiles } = require('../state');
 const { mainMenu, rolesMenu, decisionButtons } = require('../keyboards');
 const { userStates, profiles, vacationRequests, nextRequestId } = require('../state');
 const { parseNumber, isNonEmpty, isInRange, isValidName } = require('../utils/validators');
@@ -52,6 +53,7 @@ module.exports = (bot) => {
         lastName: state.lastName,
         role: text,
       });
+      saveProfiles();
 
       // Якщо це лише оновлення профілю, на цьому все
       if (state.profileOnly) {
