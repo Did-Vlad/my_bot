@@ -1,13 +1,13 @@
 const { Markup } = require('telegraf');
+const { MONTHS_AHEAD } = require('../config');
 const { userStates, profiles } = require('../state');
 const { dayStatus, reachableDays } = require('../utils/availability');
 const {
   MONTH_NAMES, MONTH_SHORT, pad, toDisplay, daysInMonth, monthWindow,
 } = require('../utils/dates');
 
-const MONTHS_AHEAD = 12;
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
-const LEGEND = 'Позначки: "X" - зайнято, "-" - вже минуло.';
+const LEGEND = 'Позначки: "×" - зайнято, "-" - вже минуло.';
 
 const blank = () => Markup.button.callback(' ', 'noop');
 
@@ -24,7 +24,7 @@ function monthHasFreeDay(year, month, isFree) {
   return false;
 }
 
-// 12 карток-місяців, по 3 в ряд
+// Картки-місяці, по 3 в ряд
 function monthsKeyboard(months, prefix, isFree) {
   const currentYear = new Date().getFullYear();
   const buttons = months.map(({ year, month }) => {
@@ -64,7 +64,7 @@ function daysKeyboard(year, month, prefix, isFree, isPast, startISO, backData) {
   return Markup.inlineKeyboard(rows);
 }
 
-//Кроки діалогу календаря
+// Кроки діалогу календаря
 function horizonISO() {
   const months = monthWindow(MONTHS_AHEAD);
   const last = months[months.length - 1];
@@ -90,7 +90,9 @@ function startDaysView(year, month, chatId, role) {
 
 function endMonthsView(startISO, reachable) {
   const [sy, sm] = startISO.split('-').map(Number);
-  const months = monthWindow(MONTHS_AHEAD).filter(({ year, month }) => year * 12 + month >= sy * 12 + sm);
+  const months = monthWindow(MONTHS_AHEAD).filter(
+    ({ year, month }) => year * 12 + month >= sy * 12 + sm
+  );
   return {
     text: `Крок 2 з 2. Початок: ${toDisplay(startISO)}.\nОбери місяць закінчення відпустки:`,
     keyboard: monthsKeyboard(months, 'em', (iso) => reachable.has(iso)),
@@ -111,7 +113,7 @@ async function render(ctx, view) {
   try {
     await ctx.editMessageText(view.text, view.keyboard);
   } catch (error) {
-    console.log('Не вдалося оновити календар:', error.message);
+    console.error('Не вдалося оновити календар:', error.message);
   }
 }
 
@@ -120,22 +122,28 @@ async function getSession(ctx) {
   const state = userStates.get(ctx.from.id);
   const profile = profiles.get(ctx.from.id);
   if (!state || !profile || !String(state.step).startsWith('pick_')) {
-    await ctx.answerCbQuery('Сесія застаріла. Почни заново: /calendar', { show_alert: true });
+    await ctx.answerCbQuery('Сесія застаріла. Почни заново через «Подати заявку»', { show_alert: true });
     return null;
   }
   return { state, profile };
 }
 
-module.exports = (bot) => {
+// Точка входу в календар: її викликають /calendar, /vacation, кнопка «Подати заявку»
+// і крок збереження профілю в dialog.js
+async function startCalendar(ctx, profile) {
+  userStates.set(ctx.from.id, { step: 'pick_start', employeeChatId: ctx.chat.id });
+  const view = startMonthsView(ctx.chat.id, profile.role);
+  await ctx.reply(view.text, view.keyboard);
+}
+
+function registerCalendar(bot) {
   bot.command('calendar', async (ctx) => {
     const profile = profiles.get(ctx.from.id);
     if (!profile) {
       await ctx.reply('Спочатку заповни профіль: /update_profile, потім повтори /calendar.');
       return;
     }
-    userStates.set(ctx.from.id, { step: 'pick_start', employeeChatId: ctx.chat.id });
-    const view = startMonthsView(ctx.chat.id, profile.role);
-    await ctx.reply(view.text, view.keyboard);
+    await startCalendar(ctx, profile);
   });
 
   bot.action('noop', (ctx) => ctx.answerCbQuery());
@@ -150,7 +158,10 @@ module.exports = (bot) => {
     const { state, profile } = session;
     state.step = 'pick_start';
     await ctx.answerCbQuery();
-    await render(ctx, startDaysView(Number(ctx.match[1]), Number(ctx.match[2]), state.employeeChatId, profile.role));
+    await render(
+      ctx,
+      startDaysView(Number(ctx.match[1]), Number(ctx.match[2]), state.employeeChatId, profile.role)
+    );
   });
 
   // Обрано день початку -> місяці закінчення
@@ -181,7 +192,10 @@ module.exports = (bot) => {
     }
     const reachable = reachableDays(state.startISO, state.employeeChatId, profile.role, horizonISO());
     await ctx.answerCbQuery();
-    await render(ctx, endDaysView(Number(ctx.match[1]), Number(ctx.match[2]), state.startISO, reachable));
+    await render(
+      ctx,
+      endDaysView(Number(ctx.match[1]), Number(ctx.match[2]), state.startISO, reachable)
+    );
   });
 
   // Обрано день закінчення -> далі (причина, підтвердження) у handlers/dialog.js
@@ -230,4 +244,7 @@ module.exports = (bot) => {
     await ctx.answerCbQuery();
     await render(ctx, endMonthsView(state.startISO, reachable));
   });
-};
+}
+
+module.exports = registerCalendar;
+module.exports.startCalendar = startCalendar;

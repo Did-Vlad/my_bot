@@ -1,5 +1,6 @@
 const { BUTTONS, mainMenu } = require('../keyboards');
 const { BOT_COMMANDS } = require('../config');
+const { startCalendar } = require('./calendar');
 const { userStates, profiles, vacationRequests } = require('../state');
 const { parseNumber, parseJson, isInRange } = require('../utils/validators');
 const { evaluateReview } = require('../utils/review');
@@ -14,25 +15,22 @@ const STATUS_LABELS = {
 const HELP_TEXT =
   'Доступні команди:\n' +
   BOT_COMMANDS.map((c) => `/${c.command} - ${c.description}`).join('\n') +
-  '\n\n Кнопка "Моє KPI" - те саме, що /review, але покроково';
+  '\n\nКнопка "Моє KPI" - те саме, що /review, але покроково';
 
-// Спільні функції для команди і кнопки
+// Спільна функція для команди /vacation і кнопки «Подати заявку»
 async function startVacation(ctx) {
   const profile = profiles.get(ctx.from.id);
 
-  // Збриаємо данні про користувача, якщо ще немає, далі діалог продовжується в форматі
-  //заповнення заявки на відпустку
+  // Якщо профілю ще немає, спершу збираємо дані (кроки в handlers/dialog.js).
+  // Після вибору ролі діалог сам відкриє календар.
   if (!profile) {
     userStates.set(ctx.from.id, { step: 'ask_first_name', employeeChatId: ctx.chat.id });
     await ctx.reply("Перед подачею заявки потрібно представитись.\nВведи своє ім'я:");
     return;
   }
 
-  userStates.set(ctx.from.id, { step: 'ask_start', employeeChatId: ctx.chat.id });
-  await ctx.reply(
-    `${profile.lastName} ${profile.firstName} (${profile.role}).\n` +
-    'З якої дати відпустка? (формат ДД.ММ.РРРР, прикл. 20.10.2026)'
-  );
+  await ctx.reply(`${profile.lastName} ${profile.firstName} (${profile.role}).`);
+  await startCalendar(ctx, profile);
 }
 
 async function showMyRequests(ctx) {

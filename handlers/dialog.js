@@ -1,14 +1,15 @@
 const { HR_CHAT_ID, ROLES } = require('../config');
 const { mainMenu, rolesMenu, decisionButtons } = require('../keyboards');
 const { userStates, profiles, vacationRequests, nextRequestId } = require('../state');
-const { parseNumber, isNonEmpty, isInRange, isValidName, parseDate } = require('../utils/validators');
+const { parseNumber, isNonEmpty, isInRange, isValidName } = require('../utils/validators');
 const { evaluateReview } = require('../utils/review');
-const { toISO } = require('../utils/dates');
+const { startCalendar } = require('./calendar');
 
 const MAX_REASON_LENGTH = 200;
 
 module.exports = (bot) => {
   // Загальний текстовий обробник: кроки діалогів.
+  // Дати обираються кнопками календаря (handlers/calendar.js), тут їх немає.
   bot.on('text', async (ctx) => {
     const state = userStates.get(ctx.from.id);
 
@@ -18,7 +19,7 @@ module.exports = (bot) => {
     }
 
     const text = ctx.message.text.trim();
-    
+
     if (state.step === 'ask_first_name') {
       if (!isValidName(text)) {
         await ctx.reply("Ім'я має містити лише літери (2-30 символів). Спробуй ще раз:");
@@ -58,18 +59,17 @@ module.exports = (bot) => {
         await ctx.reply('Дані збережено.', mainMenu);
         return;
       }
-      state.step = 'ask_start';
-      await ctx.reply(
-        'Дані збережено. З якої дати відпустка? (формат ДД.ММ.РРРР, напр. 20.10.2026)',
-        mainMenu
-      );
+
+      // Інакше продовжуємо подачу заявки: відкриваємо календар
+      await ctx.reply('Дані збережено.', mainMenu);
+      await startCalendar(ctx, profiles.get(ctx.from.id));
       return;
     }
 
- if (state.step === 'ask_kpi') {
-const kpi = parseNumber(text);
-if (!isInRange(kpi, 0, 100)) {
- await ctx.reply('Введи KPI числом від 0 до 100, напр. 85');
+    if (state.step === 'ask_kpi') {
+      const kpi = parseNumber(text);
+      if (!isInRange(kpi, 0, 100)) {
+        await ctx.reply('Введи KPI числом від 0 до 100, напр. 85');
         return;
       }
       state.kpi = kpi;
@@ -89,41 +89,10 @@ if (!isInRange(kpi, 0, 100)) {
       return;
     }
 
- if (state.step === 'ask_start') {
-      const startDate = parseDate(text);
-      if (!startDate) {
-        await ctx.reply('Невірна дата. Напиши як ДД.ММ.РРРР, напр. 20.10.2026');
-        return;
-      }
-      state.start = text;
-      state.startDate = startDate;
-      state.startISO = toISO(startDate);
-      state.step = 'ask_end';
-      await ctx.reply('По яку дату?');
+    // Поки користувач вибирає дати в календарі, текст не приймаємо
+    if (String(state.step).startsWith('pick_')) {
+      await ctx.reply('Обери дату кнопками під календарем або скасуй: /cancel');
       return;
-    }
-
-    if (state.step === 'ask_end') {
-      const endDate = parseDate(text);
-      if (!endDate) {
-        await ctx.reply('Невірна дата. Напиши як ДД.ММ.РРРР, напр. 27.10.2026');
-        return;
-      }
-      if (endDate < state.startDate) {
-        await ctx.reply('Дата кінця не може бути раніше дати початку. Введи дату ще раз:');
-        return;
-      }
-      state.end = text;
-      state.endISO = toISO(endDate);
-      state.step = 'ask_reason';
-      await ctx.reply('Вкажи причину відпустки:');
-      return;
-    }
-
-    // Дати обираються кнопками календаря
- if (state.step.startsWith('pick_')) {
-  await ctx.reply('Обери дату кнопками під календарем або скасуй: /cancel');
-     return;
     }
 
     if (state.step === 'ask_reason') {
@@ -163,19 +132,20 @@ if (!isInRange(kpi, 0, 100)) {
           status: 'pending',
         });
 
- let sent = false;
-try {
-await ctx.telegram.sendMessage(
-    HR_CHAT_ID,
-    `Нова заявка №${id} на відпустку\n` +
-    `Співробітник: ${fullName}\n` +
-    `Роль: ${profile.role}\n` +
-    `Період: ${state.start} — ${state.end}\n` +
-    `Причина: ${state.reason}`,
-    decisionButtons(id));
-sent = true;
+        let sent = false;
+        try {
+          await ctx.telegram.sendMessage(
+            HR_CHAT_ID,
+            `Нова заявка №${id} на відпустку\n` +
+            `Співробітник: ${fullName}\n` +
+            `Роль: ${profile.role}\n` +
+            `Період: ${state.start} — ${state.end}\n` +
+            `Причина: ${state.reason}`,
+            decisionButtons(id)
+          );
+          sent = true;
         } catch (error) {
-          console.log('Не вдалося відправити заявку HR:', error.message);
+          console.error('Не вдалося відправити заявку HR:', error.message);
         }
 
         if (sent) {
