@@ -15,8 +15,4 @@ const BOT_COMMANDS = [
   { command: 'help', description: 'Допомога' },
 ];
 
-module.exports = { BOT_TOKEN, BOT_COMMANDS, HR_CHAT_ID };
-
-function newFunction() {
-    console.log('BOT_TOKEN:', BOT_TOKEN);
-}
+module.exports = { BOT_TOKEN, BOT_COMMANDS, HR_CHAT_ID, ROLES };
