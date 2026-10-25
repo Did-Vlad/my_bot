@@ -4,6 +4,7 @@ const registerCommands = require('./handlers/commands');
 const registerHr = require('./handlers/hr');
 const registerCalendar = require('./handlers/calendar');
 const registerDialog = require('./handlers/dialog');
+const { loadData } = require('./storage');
 
 if (!BOT_TOKEN) {
   console.error('BOT_TOKEN не задано. Перевір файл .env');
@@ -16,6 +17,7 @@ registerCommands(bot);
 registerHr(bot);
 registerCalendar(bot);
 registerDialog(bot);
+
 
 // Остання сітка: помилки всередині обробників
 bot.catch((err, ctx) => {
@@ -32,6 +34,7 @@ process.once('SIGTERM', () => bot.stop('SIGTERM'));
 // Запуск бота (неправильний токен -> 401)
 async function main() {
   try {
+    loadData();
     await bot.telegram.setMyCommands(BOT_COMMANDS); // меню "/" у Telegram
     await bot.launch(() => console.log('Бот запущено'));
   } catch (error) {

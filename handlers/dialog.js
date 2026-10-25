@@ -1,7 +1,7 @@
 const { HR_CHAT_ID, ROLES } = require('../config');
-const { userStates, profiles, vacationRequests, nextRequestId, saveProfiles } = require('../state');
 const { mainMenu, rolesMenu, decisionButtons } = require('../keyboards');
-const { userStates, profiles, vacationRequests, nextRequestId } = require('../state');
+const { userStates, vacationRequests, nextRequestId } = require('../state');
+const { saveUser, getUser } = require('../storage');
 const { parseNumber, isNonEmpty, isInRange, isValidName } = require('../utils/validators');
 const { evaluateReview } = require('../utils/review');
 const { startCalendar } = require('./calendar');
@@ -48,23 +48,31 @@ module.exports = (bot) => {
         await ctx.reply('Обери роль однією з кнопок нижче.');
         return;
       }
-      profiles.set(ctx.from.id, {
-        firstName: state.firstName,
-        lastName: state.lastName,
-        role: text,
-      });
-      saveProfiles();
 
-      // Якщо це лише оновлення профілю, на цьому все
+      // Запис у файл: saveUser повертає true/false, сама помилку не кидає
+      const name = `${state.lastName} ${state.firstName}`;
+      const ok = saveUser(ctx.from.id, name, text);
+
+      if (!ok) {
+        userStates.delete(ctx.from.id); // у будь-якому випадку
+        await ctx.reply('Не вдалося зберегти дані. Спробуй пізніше.', mainMenu);
+        return;
+      }
+
+      // Якщо це лише реєстрація / оновлення профілю, на цьому все
       if (state.profileOnly) {
         userStates.delete(ctx.from.id);
-        await ctx.reply('Дані збережено.', mainMenu);
+        await ctx.reply(`Зареєстровано: ${name}, ${text}.`, mainMenu);
         return;
       }
 
       // Інакше продовжуємо подачу заявки: відкриваємо календар
-      await ctx.reply('Дані збережено.', mainMenu);
-      await startCalendar(ctx, profiles.get(ctx.from.id));
+      await ctx.reply(`Зареєстровано: ${name}, ${text}.`, mainMenu);
+      await startCalendar(ctx, {
+        firstName: state.firstName,
+        lastName: state.lastName,
+        role: text,
+      });
       return;
     }
 
@@ -118,14 +126,14 @@ module.exports = (bot) => {
       const answer = text.toLowerCase();
 
       if (answer === 'так') {
-        const profile = profiles.get(ctx.from.id);
-        const fullName = `${profile.lastName} ${profile.firstName}`;
+        const user = getUser(ctx.from.id);
+        const fullName = user.name;
         const id = nextRequestId();
 
         vacationRequests.set(id, {
           employeeChatId: state.employeeChatId,
           fullName,
-          role: profile.role,
+          role: user.role,
           start: state.start,
           end: state.end,
           startISO: state.startISO,
@@ -140,7 +148,7 @@ module.exports = (bot) => {
             HR_CHAT_ID,
             `Нова заявка №${id} на відпустку\n` +
             `Співробітник: ${fullName}\n` +
-            `Роль: ${profile.role}\n` +
+            `Роль: ${user.role}\n` +
             `Період: ${state.start} — ${state.end}\n` +
             `Причина: ${state.reason}`,
             decisionButtons(id)
