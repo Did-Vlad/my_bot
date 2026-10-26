@@ -1,7 +1,8 @@
 const { BUTTONS, mainMenu } = require('../keyboards');
 const { BOT_COMMANDS } = require('../config');
 const { startCalendar } = require('./calendar');
-const { userStates, profiles, vacationRequests } = require('../state');
+const { userStates, vacationRequests } = require('../state');
+const { getUser } = require('../storage');
 const { parseNumber, parseJson, isInRange } = require('../utils/validators');
 const { evaluateReview } = require('../utils/review');
 
@@ -19,18 +20,18 @@ const HELP_TEXT =
 
 // Спільна функція для команди /vacation і кнопки «Подати заявку»
 async function startVacation(ctx) {
-  const profile = profiles.get(ctx.from.id);
+  const user = getUser(ctx.from.id);
 
-  // Якщо профілю ще немає, спершу збираємо дані (кроки в handlers/dialog.js).
+  // Якщо користувача ще немає у файлі даних, спершу реєструємо його (кроки в handlers/dialog.js).
   // Після вибору ролі діалог сам відкриє календар.
-  if (!profile) {
+  if (!user) {
     userStates.set(ctx.from.id, { step: 'ask_first_name', employeeChatId: ctx.chat.id });
     await ctx.reply("Перед подачею заявки потрібно представитись.\nВведи своє ім'я:");
     return;
   }
 
-  await ctx.reply(`${profile.lastName} ${profile.firstName} (${profile.role}).`);
-  await startCalendar(ctx, profile);
+  await ctx.reply(`${user.name} (${user.role}).`);
+  await startCalendar(ctx, user);
 }
 
 async function showMyRequests(ctx) {
@@ -64,14 +65,26 @@ module.exports = (bot) => {
   bot.command('my_requests', showMyRequests);
   bot.hears(BUTTONS.myRequests, showMyRequests);
 
-  // Зміна даних про себе
-  bot.command('update_profile', async (ctx) => {
+  // Реєстрація і зміна даних про себе (один діалог на дві команди)
+  bot.command(['register', 'update_profile'], async (ctx) => {
     userStates.set(ctx.from.id, {
       step: 'ask_first_name',
       profileOnly: true, // після ролі діалог завершується
       employeeChatId: ctx.chat.id,
     });
-    await ctx.reply("Оновлення даних. Введи своє ім'я:");
+    await ctx.reply("Реєстрація / оновлення даних. Введи своє ім'я:");
+  });
+
+  // /me читає зі сховища (файл data/data.json), тому працює і після перезапуску бота
+  bot.command('me', async (ctx) => {
+    const user = getUser(ctx.from.id);
+    if (user === null) {
+      await ctx.reply('Ти ще не зареєстрований. Напиши /register');
+      return;
+    }
+    const since = new Date(user.createdAt)
+      .toLocaleString('uk-UA', { timeZone: 'Europe/Kiev' });
+    await ctx.reply(`Ти — ${user.name}, роль: ${user.role}.\nЗареєстровано: ${since}`);
   });
 
   // Вихід з діалогу у будь-який момент

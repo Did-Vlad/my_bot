@@ -1,6 +1,7 @@
 const { Markup } = require('telegraf');
 const { MONTHS_AHEAD } = require('../config');
-const { userStates, profiles } = require('../state');
+const { userStates } = require('../state');       // ЗМІНЕНО: без profiles
+const { getUser } = require('../storage');         // ЗМІНЕНО: профіль тепер зі сховища
 const { dayStatus, reachableDays } = require('../utils/availability');
 const {
   MONTH_NAMES, MONTH_SHORT, pad, toDisplay, daysInMonth, monthWindow,
@@ -120,7 +121,7 @@ async function render(ctx, view) {
 // Календар працює тільки під час діалогу з кроком pick_*; кнопки зі старих повідомлень відхиляємо
 async function getSession(ctx) {
   const state = userStates.get(ctx.from.id);
-  const profile = profiles.get(ctx.from.id);
+  const profile = getUser(ctx.from.id); // ЗМІНЕНО: з файлу даних, має поле role
   if (!state || !profile || !String(state.step).startsWith('pick_')) {
     await ctx.answerCbQuery('Сесія застаріла. Почни заново через «Подати заявку»', { show_alert: true });
     return null;
@@ -138,9 +139,9 @@ async function startCalendar(ctx, profile) {
 
 function registerCalendar(bot) {
   bot.command('calendar', async (ctx) => {
-    const profile = profiles.get(ctx.from.id);
+    const profile = getUser(ctx.from.id); // ЗМІНЕНО
     if (!profile) {
-      await ctx.reply('Спочатку заповни профіль: /update_profile, потім повтори /calendar.');
+      await ctx.reply('Спочатку зареєструйся: /register, потім повтори /calendar.'); // ЗМІНЕНО
       return;
     }
     await startCalendar(ctx, profile);

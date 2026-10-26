@@ -1,27 +1,43 @@
+const path = require('path');
 require('dotenv').config();
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
-const HR_CHAT_ID = Number(process.env.HR_CHAT_ID);
+const HR_CHAT_ID = Number(process.env.HR_CHAT_ID) || 0;
 
 if (!BOT_TOKEN) {
   console.error('Не знайдено BOT_TOKEN у файлі .env');
   process.exit(1);
 }
 
+if (!HR_CHAT_ID) {
+  console.log('Увага: HR_CHAT_ID не задано в .env, заявки не буде кому відправити');
+}
+
+// Шлях до файлу даних: від папки проєкту, а не від папки запуску
+const DATA_FILE = path.join(__dirname, 'data', 'data.json');
+
 // На скільки місяців уперед показувати календар відпусток
 const MONTHS_AHEAD = 12;
 
+// Скільки співробітників однієї ролі можуть бути у відпустці одночасно (для календаря)
+const MAX_OFF_PER_ROLE = 1;
+
 const ROLES = ['Розробник', 'Тестувальник', 'PM', 'DevOps', 'HR-Менеджер'];
 
+// Меню команд Telegram (кнопка "/" біля поля вводу) і текст /help беруться звідси
 const BOT_COMMANDS = [
-  { command: 'start', description: 'Почати роботу' },
+  { command: 'start', description: 'Запуск бота' },
+  { command: 'register', description: "Реєстрація: ім'я, прізвище, роль" },
+  { command: 'me', description: 'Хто я: мої дані з файлу' },
   { command: 'vacation', description: 'Подати заявку на відпустку' },
-  { command: 'calendar', description: 'Календар відпусток' },
+  { command: 'calendar', description: 'Подати заявку, обравши дати в календарі' },
   { command: 'my_requests', description: 'Статус моїх заявок' },
-  { command: 'update_profile', description: 'Оновити профіль' },
-  { command: 'review', description: 'Атестація співробітника' },
+  { command: 'update_profile', description: "Змінити ім'я, прізвище та роль" },
+  { command: 'review', description: 'Атестація: /review <KPI %> <стаж місяців>' },
+  { command: 'data', description: 'Розбір JSON: /data {"kpi": 85, "experience": 12}' },
   { command: 'cancel', description: 'Скасувати поточний діалог' },
-  { command: 'help', description: 'Допомога' },
+  { command: 'my_id', description: 'Показати мій chat id' },
+  { command: 'help', description: 'Список команд' },
 ];
 
-module.exports = { BOT_TOKEN, BOT_COMMANDS, HR_CHAT_ID, ROLES, MONTHS_AHEAD };
+module.exports = {BOT_TOKEN, HR_CHAT_ID, DATA_FILE, MONTHS_AHEAD, MAX_OFF_PER_ROLE, ROLES, BOT_COMMANDS};
