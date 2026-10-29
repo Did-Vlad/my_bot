@@ -13,7 +13,7 @@ function loadData() {
     if (error.code === 'ENOENT') {
       return; //починаємо з порожніх даних
     }
-    throw error; // EACCES та інше: не приховую
+    throw error;
   }
 
   try {
