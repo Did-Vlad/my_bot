@@ -24,4 +24,15 @@ function decisionButtons(id) {
   ]);
 }
 
+function deleteButton(id){
+  return Markup.inlineKeyboard([Markup.button.callback('Скасувати заявку', `del_${id}`)]);
+}
+
+function confirmDeleteButton(id){
+  return Markup.inlineKeyboard([
+    Markup.button.callback('Так, видалити', `delyes_${id}`),
+    Markup.button.callback('Ні', `delno_${id}`),
+    
+  ])
+}
 module.exports = { BUTTONS, mainMenu, rolesMenu, decisionButtons };
