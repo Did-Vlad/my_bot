@@ -1,13 +1,13 @@
-const { BUTTONS, mainMenu } = require('../keyboards');
-const { BOT_COMMANDS } = require('../config');
+const { BUTTONS, mainMenu, deleteButton, confirmDeleteButtons } = require('../keyboards');
+const { BOT_COMMANDS, HR_CHAT_ID } = require('../config');
 const { startCalendar } = require('./calendar');
-const { userStates, vacationRequests } = require('../state');
-const { getUser } = require('../storage');
+const { userStates, profiles, vacationRequests } = require('../state');
 const { parseNumber, parseJson, isInRange } = require('../utils/validators');
 const { evaluateReview } = require('../utils/review');
 
 const STATUS_LABELS = {
   pending: 'Очікуйте на рішення',
+  thinking: 'На розгляді',
   approved: 'Заявку погоджено',
   declined: 'Заявку відхилено',
 };
@@ -20,20 +20,21 @@ const HELP_TEXT =
 
 // Спільна функція для команди /vacation і кнопки «Подати заявку»
 async function startVacation(ctx) {
-  const user = getUser(ctx.from.id);
+  const profile = profiles.get(ctx.from.id);
 
-  // Якщо користувача ще немає у файлі даних, спершу реєструємо його (кроки в handlers/dialog.js).
+  // Якщо профілю ще немає, спершу збираємо дані (кроки в handlers/dialog.js).
   // Після вибору ролі діалог сам відкриє календар.
-  if (!user) {
+  if (!profile) {
     userStates.set(ctx.from.id, { step: 'ask_first_name', employeeChatId: ctx.chat.id });
     await ctx.reply("Перед подачею заявки потрібно представитись.\nВведи своє ім'я:");
     return;
   }
 
-  await ctx.reply(`${user.name} (${user.role}).`);
-  await startCalendar(ctx, user);
+  await ctx.reply(`${profile.lastName} ${profile.firstName} (${profile.role}).`);
+  await startCalendar(ctx, profile);
 }
 
+// Read: кожна заявка окремим повідомленням з кнопкою «Скасувати заявку»
 async function showMyRequests(ctx) {
   const mine = [...vacationRequests.entries()]
     .filter(([, r]) => r.employeeChatId === ctx.chat.id);
@@ -42,10 +43,36 @@ async function showMyRequests(ctx) {
     await ctx.reply('У тебе ще немає заявок. Подай першу через /vacation.');
     return;
   }
-  const lines = mine.map(([id, r]) =>
-    `№${id}: ${r.start} — ${r.end} (${r.reason}) — ${STATUS_LABELS[r.status]}`
-  );
-  await ctx.reply('Твої заявки:\n\n' + lines.join('\n'));
+  for (const [id, r] of mine) {
+    await ctx.reply(requestText(id, r), deleteButton(id));
+  }
+}
+
+function requestText(id, r) {
+  const status = STATUS_LABELS[r.status] || r.status;
+  return `№${id}: ${r.start} — ${r.end}\nПричина: ${r.reason}\nСтатус: ${status}`;
+}
+
+// Заявку можна видаляти лише власнику
+function findOwnRequest(ctx) {
+  const id = Number(ctx.match[1]);
+  const req = vacationRequests.get(id);
+  if (!req || req.employeeChatId !== ctx.chat.id) return null;
+  return { id, req };
+}
+
+// Delete: повідомляє HR, що заявку скасовано
+async function notifyHr(bot, id, req) {
+  const text = `Заявку №${id} скасовано співробітником ${req.fullName}\n${req.start} — ${req.end}`;
+  try {
+    if (req.hrMessageId) {
+      await bot.telegram.editMessageText(HR_CHAT_ID, req.hrMessageId, undefined, text);
+    } else {
+      await bot.telegram.sendMessage(HR_CHAT_ID, text);
+    }
+  } catch (error) {
+    console.error('Не вдалося повідомити HR про скасування:', error.message);
+  }
 }
 
 async function showHelp(ctx) {
@@ -65,29 +92,54 @@ module.exports = (bot) => {
   bot.command('my_requests', showMyRequests);
   bot.hears(BUTTONS.myRequests, showMyRequests);
 
-  // Реєстрація і зміна даних про себе (один діалог на дві команди)
-  bot.command(['register', 'update_profile'], async (ctx) => {
+  // Delete: крок 1, просимо підтвердження
+  bot.action(/^del_(\d+)$/, async (ctx) => {
+    const found = findOwnRequest(ctx);
+    if (!found) {
+      await ctx.answerCbQuery('Заявку не знайдено', { show_alert: true });
+      return;
+    }
+    await ctx.answerCbQuery();
+    await ctx.editMessageText(
+      `Видалити заявку №${found.id} (${found.req.start} — ${found.req.end})?`,
+      confirmDeleteButtons(found.id)
+    );
+  });
+
+  // Delete: крок 2, підтверджено
+  bot.action(/^delyes_(\d+)$/, async (ctx) => {
+    const found = findOwnRequest(ctx);
+    if (!found) {
+      await ctx.answerCbQuery('Заявку не знайдено', { show_alert: true });
+      return;
+    }
+    vacationRequests.delete(found.id);
+    await ctx.answerCbQuery('Заявку видалено');
+    await ctx.editMessageText(`Заявку №${found.id} видалено.`);
+    await notifyHr(bot, found.id, found.req);
+  });
+
+  // Delete: скасовано, повертаємо заявку
+  bot.action(/^delno_(\d+)$/, async (ctx) => {
+    const found = findOwnRequest(ctx);
+    if (!found) {
+      await ctx.answerCbQuery('Заявку не знайдено', { show_alert: true });
+      return;
+    }
+    await ctx.answerCbQuery();
+    await ctx.editMessageText(requestText(found.id, found.req), deleteButton(found.id));
+  });
+
+  // Зміна даних про себе
+  bot.command('update_profile', async (ctx) => {
     userStates.set(ctx.from.id, {
       step: 'ask_first_name',
       profileOnly: true, // після ролі діалог завершується
       employeeChatId: ctx.chat.id,
     });
-    await ctx.reply("Реєстрація / оновлення даних. Введи своє ім'я:");
+    await ctx.reply("Оновлення даних. Введи своє ім'я:");
   });
 
-  // /me читає зі сховища (файл data/data.json), тому працює і після перезапуску бота
-  bot.command('me', async (ctx) => {
-    const user = getUser(ctx.from.id);
-    if (user === null) {
-      await ctx.reply('Ти ще не зареєстрований. Напиши /register');
-      return;
-    }
-    const since = new Date(user.createdAt)
-      .toLocaleString('uk-UA', { timeZone: 'Europe/Kiev' });
-    await ctx.reply(`Ти — ${user.name}, роль: ${user.role}.\nЗареєстровано: ${since}`);
-  });
-
-  // Вихід з діалогу у будь-який момент
   bot.command('cancel', async (ctx) => {
     userStates.delete(ctx.from.id);
     await ctx.reply('Діалог скасовано.', mainMenu);
@@ -97,7 +149,6 @@ module.exports = (bot) => {
     await ctx.reply(`Твій chat id: ${ctx.chat.id}`);
   });
 
-  // Атестація: /review <KPI %> <стаж місяців>
   bot.command('review', async (ctx) => {
     const parts = ctx.message.text.trim().split(/\s+/);
     const kpi = parseNumber(parts[1]);
@@ -113,13 +164,11 @@ module.exports = (bot) => {
     await ctx.reply(evaluateReview(kpi, experience));
   });
 
-  // Кнопка "Моє KPI" запускає покроковий діалог (кроки в handlers/dialog.js)
   bot.hears(BUTTONS.kpi, async (ctx) => {
     userStates.set(ctx.from.id, { step: 'ask_kpi' });
     await ctx.reply('Введи свій KPI у відсотках (напр. 85):');
   });
 
-  // /data: розбір JSON. try/catch схований у parseJson, тут лише перевірка на null
   bot.command('data', async (ctx) => {
     const text = ctx.message.text.split(' ').slice(1).join(' ');
     const data = parseJson(text);
