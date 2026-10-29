@@ -1,7 +1,8 @@
 const { BUTTONS, mainMenu, deleteButton, confirmDeleteButtons } = require('../keyboards');
 const { BOT_COMMANDS, HR_CHAT_ID } = require('../config');
 const { startCalendar } = require('./calendar');
-const { userStates, profiles, vacationRequests } = require('../state');
+const { userStates, vacationRequests } = require('../state');
+const { profiles } = require('../storage');
 const { parseNumber, parseJson, isInRange } = require('../utils/validators');
 const { evaluateReview } = require('../utils/review');
 
