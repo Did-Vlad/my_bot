@@ -2,7 +2,7 @@ const { BUTTONS, mainMenu, deleteButton, confirmDeleteButtons } = require('../ke
 const { BOT_COMMANDS, HR_CHAT_ID } = require('../config');
 const { startCalendar } = require('./calendar');
 const { userStates, vacationRequests } = require('../state');
-const { profiles } = require('../storage');
+const { getUser } = require('../storage');
 const { parseNumber, parseJson, isInRange } = require('../utils/validators');
 const { evaluateReview } = require('../utils/review');
 
@@ -21,7 +21,7 @@ const HELP_TEXT =
 
 // Спільна функція для команди /vacation і кнопки «Подати заявку»
 async function startVacation(ctx) {
-  const profile = profiles.get(ctx.from.id);
+  const profile = await getUser(ctx.from.id);
 
   // Якщо профілю ще немає, спершу збираємо дані (кроки в handlers/dialog.js).
   // Після вибору ролі діалог сам відкриє календар.
