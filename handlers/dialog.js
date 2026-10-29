@@ -153,7 +153,7 @@ module.exports = (bot) => {
             `Причина: ${state.reason}`,
             decisionButtons(id)
           );
-          vacationRequests.get(id).hrMessage = hrMessage.message_id;
+          vacationRequests.get(id).hrMessageId = hrMessage.message_id; // ЗМІНЕНО: було hrMessage
           sent = true;
         } catch (error) {
           console.error('Не вдалося відправити заявку HR:', error.message);

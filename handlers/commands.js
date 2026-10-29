@@ -21,7 +21,7 @@ const HELP_TEXT =
 
 // Спільна функція для команди /vacation і кнопки «Подати заявку»
 async function startVacation(ctx) {
-  const profile = await getUser(ctx.from.id);
+  const profile = getUser(ctx.from.id); // { telegramId, name, role, createdAt } або null
 
   // Якщо профілю ще немає, спершу збираємо дані (кроки в handlers/dialog.js).
   // Після вибору ролі діалог сам відкриє календар.
@@ -31,7 +31,7 @@ async function startVacation(ctx) {
     return;
   }
 
-  await ctx.reply(`${profile.lastName} ${profile.firstName} (${profile.role}).`);
+  await ctx.reply(`${profile.name} (${profile.role}).`);
   await startCalendar(ctx, profile);
 }
 
