@@ -24,15 +24,16 @@ function decisionButtons(id) {
   ]);
 }
 
-function deleteButton(id){
+// Кнопки видалення заявки (Delete)
+function deleteButton(id) {
   return Markup.inlineKeyboard([Markup.button.callback('Скасувати заявку', `del_${id}`)]);
 }
 
-function confirmDeleteButton(id){
+function confirmDeleteButtons(id) {
   return Markup.inlineKeyboard([
     Markup.button.callback('Так, видалити', `delyes_${id}`),
     Markup.button.callback('Ні', `delno_${id}`),
-    
-  ])
+  ]);
 }
-module.exports = { BUTTONS, mainMenu, rolesMenu, decisionButtons, confirmDeleteButton, deleteButton };
+
+module.exports = { BUTTONS, mainMenu, rolesMenu, decisionButtons, deleteButton, confirmDeleteButtons };
