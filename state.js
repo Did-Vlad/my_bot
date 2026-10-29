@@ -9,4 +9,4 @@ function nextRequestId() {
   return requestCounter++;
 }
 
-module.exports = { userStates, vacationRequests, nextRequestId };
+module.exports = { userStates, profiles, vacationRequests, nextRequestId, saveProfiles };
