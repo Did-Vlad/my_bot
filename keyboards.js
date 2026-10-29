@@ -35,4 +35,4 @@ function confirmDeleteButton(id){
     
   ])
 }
-module.exports = { BUTTONS, mainMenu, rolesMenu, decisionButtons };
+module.exports = { BUTTONS, mainMenu, rolesMenu, decisionButtons, confirmDeleteButton, deleteButton };
