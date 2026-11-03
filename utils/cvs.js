@@ -1,7 +1,6 @@
 const fs = require('fs');
 const { parseDate, isNonEmpty } = require('./validators');
 const { toISO } = require('./dates');
-
 const MAX_REASON_LENGTH = 200;
 const MAX_PERIOD_DAYS = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
