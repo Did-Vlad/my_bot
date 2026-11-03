@@ -6,7 +6,7 @@ const { DATA_FILE } = require('./config');
 // lastRequestId - останній виданий номер (нумерація переживає перезапуск)
 let data = { users: {}, requests: {}, lastRequestId: 0 };
 
-// Лаб. 9: читання файлу при запуску
+// Кидає помилку, якщо файл пошкоджений: її ловить try/catch у main() (bot.js)
 function loadData() {
   let text;
   try {
@@ -56,8 +56,7 @@ function saveUser(telegramId, name, role) {
   const next = { ...data, users: { ...data.users, [telegramId]: user } };
 
   try {
-    persist(next);
-    data = next;
+    saveChanges(next);
     return true;
   } catch (error) {
     console.error('saveUser:', error.message);
@@ -90,7 +89,7 @@ function addManyRequests(userId, items) {
     return [];
   }
 
-  const copy = makeCopy(); // працюємо з копією
+  const copy = makeCopy();
   const created = [];
   for (const item of items) {
     copy.lastRequestId = Math.max(copy.lastRequestId, maxRequestId(copy.requests)) + 1;
@@ -109,7 +108,7 @@ function addManyRequests(userId, items) {
     copy.requests[request.id] = request;
     created.push(request);
   }
-  saveChanges(copy); // ОДИН запис на диск для всіх заявок
+  saveChanges(copy);
   return created;
 }
 

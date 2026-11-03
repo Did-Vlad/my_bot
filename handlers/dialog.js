@@ -137,7 +137,19 @@ module.exports = (bot) => {
 
         let sent = false;
         try {
+await ctx.telegram.sendMessage(HR_CHAT_ID, formatHrMessage(request), decisionButtons(request.id));
           await ctx.telegram.sendMessage(HR_CHAT_ID, formatHrMessage(request), decisionButtons(request.id));
+
+          const hrMessage = await ctx.telegram.sendMessage(
+            HR_CHAT_ID,
+            `Нова заявка №${id} на відпустку\n` +
+            `Співробітник: ${fullName}\n` +
+            `Роль: ${user.role}\n` +
+            `Період: ${state.start} — ${state.end}\n` +
+            `Причина: ${state.reason}`,
+            decisionButtons(id)
+          );
+          vacationRequests.get(id).hrMessageId = hrMessage.message_id; // ЗМІНЕНО: було hrMessage
           sent = true;
         } catch (error) {
           console.error('Не вдалося відправити заявку HR:', error.message);

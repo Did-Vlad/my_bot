@@ -38,8 +38,7 @@ async function main() {
     await bot.telegram.setMyCommands(BOT_COMMANDS); // меню "/" у Telegram
     await bot.launch(() => console.log('Бот запущено'));
   } catch (error) {
-    console.error('Не вдалося запустити бота:', error.message);
-    process.exit(1);
+    console.error('Не вдалося запустити бота:', error);    process.exit(1);
   }
 }
 
