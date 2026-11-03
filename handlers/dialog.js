@@ -1,16 +1,15 @@
 const { HR_CHAT_ID, ROLES } = require('../config');
 const { mainMenu, rolesMenu, decisionButtons } = require('../keyboards');
-const { userStates, vacationRequests, nextRequestId } = require('../state');
-const { saveUser, getUser } = require('../storage');
+const { userStates } = require('../state');
+const { saveUser, addRequest, deleteRequest } = require('../storage');
 const { parseNumber, isNonEmpty, isInRange, isValidName } = require('../utils/validators');
 const { evaluateReview } = require('../utils/review');
+const { SAVE_FAILED_TEXT, formatHrMessage } = require('../utils/format');
 const { startCalendar } = require('./calendar');
 
 const MAX_REASON_LENGTH = 200;
 
 module.exports = (bot) => {
-  // Загальний текстовий обробник: кроки діалогів.
-  // Дати обираються кнопками календаря (handlers/calendar.js), тут їх немає.
   bot.on('text', async (ctx) => {
     const state = userStates.get(ctx.from.id);
 
@@ -49,24 +48,21 @@ module.exports = (bot) => {
         return;
       }
 
-      // Запис у файл: saveUser повертає true/false, сама помилку не кидає
       const name = `${state.lastName} ${state.firstName}`;
       const ok = saveUser(ctx.from.id, name, text);
 
       if (!ok) {
-        userStates.delete(ctx.from.id); // у будь-якому випадку
-        await ctx.reply('Не вдалося зберегти дані. Спробуй пізніше.', mainMenu);
+        userStates.delete(ctx.from.id);
+        await ctx.reply(SAVE_FAILED_TEXT, mainMenu);
         return;
       }
 
-      // Якщо це лише реєстрація / оновлення профілю, на цьому все
       if (state.profileOnly) {
         userStates.delete(ctx.from.id);
         await ctx.reply(`Зареєстровано: ${name}, ${text}.`, mainMenu);
         return;
       }
 
-      // Інакше продовжуємо подачу заявки: відкриваємо календар
       await ctx.reply(`Зареєстровано: ${name}, ${text}.`, mainMenu);
       await startCalendar(ctx, {
         firstName: state.firstName,
@@ -99,7 +95,6 @@ module.exports = (bot) => {
       return;
     }
 
-    // Поки користувач вибирає дати в календарі, текст не приймаємо
     if (String(state.step).startsWith('pick_')) {
       await ctx.reply('Обери дату кнопками під календарем або скасуй: /cancel');
       return;
@@ -126,42 +121,36 @@ module.exports = (bot) => {
       const answer = text.toLowerCase();
 
       if (answer === 'так') {
-        const user = getUser(ctx.from.id);
-        const fullName = user.name;
-        const id = nextRequestId();
-
-        vacationRequests.set(id, {
-          employeeChatId: state.employeeChatId,
-          fullName,
-          role: user.role,
-          start: state.start,
-          end: state.end,
-          startISO: state.startISO,
-          endISO: state.endISO,
-          reason: state.reason,
-          status: 'pending',
-        });
+        let request;
+        try {
+          request = addRequest(ctx.from.id, {
+            startDate: state.startISO,
+            endDate: state.endISO,
+            reason: state.reason,
+          });
+        } catch (error) {
+          console.error('Не вдалося зберегти заявку:', error.message);
+          userStates.delete(ctx.from.id);
+          await ctx.reply(SAVE_FAILED_TEXT);
+          return;
+        }
 
         let sent = false;
         try {
-          await ctx.telegram.sendMessage(
-            HR_CHAT_ID,
-            `Нова заявка №${id} на відпустку\n` +
-            `Співробітник: ${fullName}\n` +
-            `Роль: ${user.role}\n` +
-            `Період: ${state.start} — ${state.end}\n` +
-            `Причина: ${state.reason}`,
-            decisionButtons(id)
-          );
+          await ctx.telegram.sendMessage(HR_CHAT_ID, formatHrMessage(request), decisionButtons(request.id));
           sent = true;
         } catch (error) {
           console.error('Не вдалося відправити заявку HR:', error.message);
         }
 
         if (sent) {
-          await ctx.reply(`Заявку №${id} відправлено HR-менеджеру. Очікуй на рішення.`);
+          await ctx.reply(`Заявку №${request.id} відправлено HR-менеджеру. Очікуй на рішення.`);
         } else {
-          vacationRequests.delete(id);
+          try {
+            deleteRequest(request.id);
+          } catch (error) {
+            console.error('Не вдалося прибрати заявку:', error.message);
+          }
           await ctx.reply('Не вдалося відправити HR. Перевір HR_CHAT_ID і що HR натискав /start у боті.');
         }
       } else if (answer === 'ні') {

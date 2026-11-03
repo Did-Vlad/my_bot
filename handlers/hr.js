@@ -1,37 +1,46 @@
 const { HR_CHAT_ID } = require('../config');
-const { vacationRequests } = require('../state');
+const { getRequest, setRequestStatus } = require('../storage');
+const { formatPeriod } = require('../utils/format');
 
-// Кнопки HR під заявкою: погодити / відхилити заявку на відпустку. Доступні тільки для HR.
 async function handleDecision(ctx, newStatus, word) {
-  // Рішення приймає тільки HR !!!
   if (ctx.from.id !== HR_CHAT_ID) {
     await ctx.answerCbQuery('Ця дія доступна тільки HR-менеджеру');
     return;
   }
   const id = parseInt(ctx.match[1], 10);
-  const req = vacationRequests.get(id);
+  const req = getRequest(id);
   if (!req) {
     await ctx.answerCbQuery('Заявку не знайдено');
     return;
   }
+  if (req.status !== 'pending') {
+    await ctx.answerCbQuery('Рішення за цією заявкою вже прийнято');
+    return;
+  }
 
-  req.status = newStatus;
+  try {
+    setRequestStatus(id, newStatus);
+  } catch (error) {
+    console.error('Не вдалося зберегти рішення:', error.message);
+    await ctx.answerCbQuery('Не вдалося зберегти рішення. Спробуй ще раз.');
+    return;
+  }
+
   await ctx.answerCbQuery();
-  await ctx.editMessageText(`${word}: №${id}, ${req.fullName}, ${req.start} — ${req.end}`);
+  await ctx.editMessageText(`${word}: №${id}, ${req.name}, ${formatPeriod(req)}`);
 
   try {
     await ctx.telegram.sendMessage(
-      req.employeeChatId,
-      `Твою заявку №${id} на відпустку (${req.start} — ${req.end}) ${word.toLowerCase()}.`
+      req.telegramId,
+      `Твою заявку №${id} на відпустку (${formatPeriod(req)}) ${word.toLowerCase()}.`
     );
   } catch (error) {
-    console.log('Не вдалося повідомити співробітника:', error.message);
+    console.error('Не вдалося повідомити співробітника:', error.message);
     await ctx.reply('Рішення збережено, але співробітнику не вдалося надіслати повідомлення.');
   }
 }
 
 module.exports = (bot) => {
   bot.action(/^approve_(\d+)$/, (ctx) => handleDecision(ctx, 'approved', 'Погоджено'));
-  bot.action(/^think_(\d+)$/, (ctx) => handleDecision(ctx, 'thinking', 'На розгляді'));
   bot.action(/^decline_(\d+)$/, (ctx) => handleDecision(ctx, 'declined', 'Відхилено'));
 };

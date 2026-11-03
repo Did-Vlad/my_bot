@@ -16,6 +16,9 @@ if (!HR_CHAT_ID) {
 // Шлях до файлу даних: від папки проєкту, а не від папки запуску
 const DATA_FILE = path.join(__dirname, 'data', 'data.json');
 
+// Лаб. 11: файл, який читає команда /import
+const IMPORT_FILE = path.join(__dirname, 'import', 'requests.csv');
+
 // На скільки місяців уперед показувати календар відпусток
 const MONTHS_AHEAD = 12;
 
@@ -31,6 +34,7 @@ const BOT_COMMANDS = [
   { command: 'me', description: 'Хто я: мої дані з файлу' },
   { command: 'vacation', description: 'Подати заявку на відпустку' },
   { command: 'calendar', description: 'Подати заявку, обравши дати в календарі' },
+  { command: 'import', description: 'Імпорт відпусток із CSV-файлу' },
   { command: 'my_requests', description: 'Статус моїх заявок' },
   { command: 'update_profile', description: "Змінити ім'я, прізвище та роль" },
   { command: 'review', description: 'Атестація: /review <KPI %> <стаж місяців>' },
@@ -40,4 +44,6 @@ const BOT_COMMANDS = [
   { command: 'help', description: 'Список команд' },
 ];
 
-module.exports = {BOT_TOKEN, HR_CHAT_ID, DATA_FILE, MONTHS_AHEAD, MAX_OFF_PER_ROLE, ROLES, BOT_COMMANDS};
+module.exports = {
+  BOT_TOKEN, HR_CHAT_ID, DATA_FILE, IMPORT_FILE, MONTHS_AHEAD, MAX_OFF_PER_ROLE, ROLES, BOT_COMMANDS,
+};

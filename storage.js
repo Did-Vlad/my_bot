@@ -2,54 +2,62 @@ const fs = require('fs');
 const path = require('path');
 const { DATA_FILE } = require('./config');
 
-// Увесь вміст файлу data.json живе тут, у пам'яті. Назовні змінну не віддаємо.
-// requests - порожній розділ для заявок на відпустку (структура описана в звіті, Крок 8)
-let data = { users: {}, requests: {} };
+// users - користувачі (ключ - Telegram ID), requests - заявки (ключ - id заявки)
+// lastRequestId - останній виданий номер (нумерація переживає перезапуск)
+let data = { users: {}, requests: {}, lastRequestId: 0 };
 
-// ---------- Читання файлу при запуску ----------
-// Кидає помилку, якщо файл пошкоджений: її ловить try/catch у main() (bot.js)
+// Лаб. 9: читання файлу при запуску
 function loadData() {
   let text;
   try {
     text = fs.readFileSync(DATA_FILE, 'utf8');
   } catch (error) {
     if (error.code === 'ENOENT') {
-      return; // файлу ще немає: перший запуск, починаємо з порожніх даних
+      return; // перший запуск: файлу немає
     }
-    throw error; // EACCES та інше: не приховуємо
+    throw error;
   }
 
   try {
     const parsed = JSON.parse(text);
-    data = { users: {}, requests: {}, ...parsed }; // гарантуємо розділи users і requests
+    data = { users: {}, requests: {}, lastRequestId: 0, ...parsed };
   } catch (error) {
     throw new Error(`Файл ${DATA_FILE} пошкоджений: ${error.message}`);
   }
 }
 
-// ---------- Безпечний запис: через тимчасовий файл ----------
+// Лаб. 9: безпечний запис через тимчасовий файл
 function persist(next) {
   fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
   const tmp = DATA_FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(next, null, 2), 'utf8');
-  fs.renameSync(tmp, DATA_FILE); // файл завжди або старий, або новий, ніколи не "напівзаписаний"
+  fs.renameSync(tmp, DATA_FILE);
 }
 
-// ---------- Зберегти користувача ----------
-// true - збережено, false - не вдалося (причина в console.error)
+// Зміни робимо над КОПІЄЮ: якщо запис не вдався, у пам'яті нічого не змінилось
+function makeCopy() {
+  return { ...data, users: { ...data.users }, requests: { ...data.requests } };
+}
+
+// Спершу диск, потім пам'ять. Кидає помилку, якщо запис не вдався.
+function saveChanges(copy) {
+  persist(copy);
+  data = copy;
+}
+
 function saveUser(telegramId, name, role) {
   const existing = data.users[telegramId];
   const user = {
     telegramId,
     name,
     role,
-    createdAt: existing ? existing.createdAt : new Date().toISOString(), // дату реєстрації не змінюємо
+    createdAt: existing ? existing.createdAt : new Date().toISOString(),
   };
   const next = { ...data, users: { ...data.users, [telegramId]: user } };
 
   try {
-    persist(next); // 1) спершу диск
-    data = next;   // 2) потім пам'ять
+    persist(next);
+    data = next;
     return true;
   } catch (error) {
     console.error('saveUser:', error.message);
@@ -57,10 +65,88 @@ function saveUser(telegramId, name, role) {
   }
 }
 
-// ---------- Знайти користувача ----------
-// Просте читання з пам'яті: try/catch не потрібен
 function getUser(telegramId) {
   return data.users[telegramId] || null;
 }
 
-module.exports = { loadData, saveUser, getUser };
+// ===================== ЗАЯВКИ НА ВІДПУСТКУ (Лаб. 10-11) =====================
+
+function maxRequestId(requests) {
+  let max = 0;
+  for (const key of Object.keys(requests)) {
+    max = Math.max(max, Number(key) || 0);
+  }
+  return max;
+}
+
+// ЛАБ. 11: аналог addManyReadings. Або зберігаємо всі заявки, або жодної.
+// items: [{ startDate, endDate, reason }]
+function addManyRequests(userId, items) {
+  const user = data.users[userId];
+  if (!user) {
+    throw new Error(`Користувача ${userId} не знайдено`);
+  }
+  if (items.length === 0) {
+    return [];
+  }
+
+  const copy = makeCopy(); // працюємо з копією
+  const created = [];
+  for (const item of items) {
+    copy.lastRequestId = Math.max(copy.lastRequestId, maxRequestId(copy.requests)) + 1;
+    const request = {
+      id: copy.lastRequestId,
+      telegramId: user.telegramId,
+      role: user.role,
+      name: user.name,
+      startDate: item.startDate,
+      endDate: item.endDate,
+      reason: item.reason,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+      decidedAt: null,
+    };
+    copy.requests[request.id] = request;
+    created.push(request);
+  }
+  saveChanges(copy); // ОДИН запис на диск для всіх заявок
+  return created;
+}
+
+function addRequest(userId, item) {
+  return addManyRequests(userId, [item])[0];
+}
+
+function getRequest(id) {
+  return data.requests[id] || null;
+}
+
+function listRequests() {
+  return Object.values(data.requests).sort((a, b) => a.id - b.id);
+}
+
+function setRequestStatus(id, status) {
+  const existing = data.requests[id];
+  if (!existing) {
+    return null;
+  }
+  const copy = makeCopy();
+  copy.requests[id] = { ...existing, status, decidedAt: new Date().toISOString() };
+  saveChanges(copy);
+  return copy.requests[id];
+}
+
+function deleteRequest(id) {
+  if (!data.requests[id]) {
+    return false;
+  }
+  const copy = makeCopy();
+  delete copy.requests[id];
+  saveChanges(copy);
+  return true;
+}
+
+module.exports = {
+  loadData, saveUser, getUser,
+  addRequest, addManyRequests, getRequest, listRequests, setRequestStatus, deleteRequest,
+};
