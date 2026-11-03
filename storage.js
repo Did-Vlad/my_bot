@@ -78,7 +78,7 @@ function maxRequestId(requests) {
   return max;
 }
 
-// ЛАБ. 11: аналог addManyReadings. Або зберігаємо всі заявки, або жодної.
+// ЛАБ. 11: аналог addManyReadings. Або зберігаю всі заявки, або жодної.
 // items: [{ startDate, endDate, reason }]
 function addManyRequests(userId, items) {
   const user = data.users[userId];

@@ -5,7 +5,7 @@ const MAX_REASON_LENGTH = 200;
 const MAX_PERIOD_DAYS = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Крок 1: читання файлу. Файлу немає - очікувана ситуація (null), інше не приховуємо
+// читання файлу. Файлу немає - очікувана ситуація (null)
 function readCsvFile(filePath) {
   try {
     return fs.readFileSync(filePath, 'utf8');
@@ -17,7 +17,7 @@ function readCsvFile(filePath) {
   }
 }
 
-// Крок 2: один рядок -> клітинки
+ //один рядок -> клітинки
 function splitLine(line, separator) {
   const cells = line.split(separator);
   const result = [];
@@ -27,7 +27,7 @@ function splitLine(line, separator) {
   return result;
 }
 
-// Крок 3: весь текст -> рядки таблиці
+// весь текст -> рядки таблиці
 function parseCsv(text) {
   if (text.charCodeAt(0) === 0xFEFF) {
     text = text.slice(1); // прибираємо невидимий BOM
@@ -49,7 +49,7 @@ function parseCsv(text) {
   return rows;
 }
 
-// Крок 4: перевірка кожного рядка. Стовпці: reason, start, end (ДД.ММ.РРРР)
+// перевірка кожного рядка. Стовпці: reason, start, end (ДД.ММ.РРРР)
 function requestsFromCsv(text) {
   const rows = parseCsv(text);
   const good = [];
