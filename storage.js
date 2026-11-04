@@ -123,7 +123,7 @@ function listRequests() {
   return Object.values(data.requests).sort((a, b) => a.id - b.id);
 }
 
-// ---------- Лаб. 12: вибірки за часом (лише читання з пам'яті) ----------
+//Лаб. 12: вибірки за часом (лише читання з пам'яті) 
 function newestFirst() {
   return listRequests().reverse(); // нові зверху
 }
