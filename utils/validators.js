@@ -30,6 +30,23 @@ function parseDate(text) {
   return exists ? date : null;
 }
 
+// Лаб. 12: скільки годин ввів користувач. Без числа - 24 години, помилка - null
+function parseHours(text) {
+  if (text === undefined) {
+    return 24;
+  }
+  const value = parseNumber(text);
+  if (value === null || value <= 0 || value > 720) {
+    return null; // не число, не додатне, або більше 30 діб
+  }
+  return value;
+}
+
+// Лаб. 12: дата ДД.ММ.РРРР, яка існує в календарі
+function isValidDate(text) {
+  return typeof text === 'string' && parseDate(text) !== null;
+}
+
 // try/catch охоплює лише одну ризиковану операцію
 function parseJson(text) {
   try {
@@ -40,4 +57,4 @@ function parseJson(text) {
   }
 }
 
-module.exports = { parseNumber, isNonEmpty, isInRange, isValidName, parseDate, parseJson };
+module.exports = { parseNumber, isNonEmpty, isInRange, isValidName, parseDate, parseHours, isValidDate, parseJson };
