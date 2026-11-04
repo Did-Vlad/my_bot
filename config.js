@@ -1,6 +1,5 @@
 const path = require('path');
 require('dotenv').config();
-
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const HR_CHAT_ID = Number(process.env.HR_CHAT_ID) || 0;
 
@@ -35,6 +34,11 @@ const BOT_COMMANDS = [
   { command: 'vacation', description: 'Подати заявку на відпустку' },
   { command: 'calendar', description: 'Подати заявку, обравши дати в календарі' },
   { command: 'import', description: 'Імпорт відпусток із CSV-файлу' },
+  { command: 'time', description: 'Поточний час: Київ і UTC' },
+  { command: 'last', description: 'Заявки за останні N годин: /last 24' },
+  { command: 'day', description: 'Заявки за добу: /day 13.10.2026' },
+  { command: 'today', description: 'Заявки за сьогодні (за Києвом)' },
+  { command: 'pending', description: 'Заявки без рішення понад N годин: /pending 24' },
   { command: 'my_requests', description: 'Статус моїх заявок' },
   { command: 'update_profile', description: "Змінити ім'я, прізвище та роль" },
   { command: 'review', description: 'Атестація: /review <KPI %> <стаж місяців>' },

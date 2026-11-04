@@ -68,8 +68,7 @@ function getUser(telegramId) {
   return data.users[telegramId] || null;
 }
 
-// ===================== ЗАЯВКИ НА ВІДПУСТКУ (Лаб. 10-11) =====================
-
+//ЗАЯВКИ НА ВІДПУСТКУ
 function maxRequestId(requests) {
   let max = 0;
   for (const key of Object.keys(requests)) {
@@ -79,7 +78,7 @@ function maxRequestId(requests) {
 }
 
 // ЛАБ. 11: аналог addManyReadings. Або зберігаю всі заявки, або жодної.
-// items: [{ startDate, endDate, reason }]
+// items: [{ startDate, endDate, reason, createdAt? }]
 function addManyRequests(userId, items) {
   const user = data.users[userId];
   if (!user) {
@@ -102,7 +101,7 @@ function addManyRequests(userId, items) {
       endDate: item.endDate,
       reason: item.reason,
       status: 'pending',
-      createdAt: new Date().toISOString(),
+      createdAt: item.createdAt || new Date().toISOString(), // Лаб. 12: можна передати свій час (seed.js)
       decidedAt: null,
     };
     copy.requests[request.id] = request;
@@ -122,6 +121,34 @@ function getRequest(id) {
 
 function listRequests() {
   return Object.values(data.requests).sort((a, b) => a.id - b.id);
+}
+
+// ---------- Лаб. 12: вибірки за часом (лише читання з пам'яті) ----------
+function newestFirst() {
+  return listRequests().reverse(); // нові зверху
+}
+
+// Заявки за останні N годин (від ЦЬОГО МОМЕНТУ). Година = 60 * 60 * 1000 мс
+function listRequestsLastHours(hours) {
+  const fromTime = Date.now() - hours * 60 * 60 * 1000;
+  return newestFirst().filter((r) => new Date(r.createdAt).getTime() >= fromTime);
+}
+
+// Заявки за календарну добу за КИЇВСЬКИМ часом. dayText - 'ДД.ММ.РРРР'.
+// Порівнюємо ТЕКСТ київської дати запису з текстом з команди.
+function listRequestsByDay(dayText) {
+  return newestFirst().filter((r) => {
+    const day = new Date(r.createdAt).toLocaleDateString('uk-UA', { timeZone: 'Europe/Kiev' });
+    return day === dayText;
+  });
+}
+
+// Ідея 2: заявки без рішення, що чекають довше за N годин (найстаріші першими)
+function listPendingOlderThan(hours) {
+  const toTime = Date.now() - hours * 60 * 60 * 1000;
+  return listRequests().filter(
+    (r) => r.status === 'pending' && new Date(r.createdAt).getTime() <= toTime
+  );
 }
 
 function setRequestStatus(id, status) {
@@ -148,4 +175,5 @@ function deleteRequest(id) {
 module.exports = {
   loadData, saveUser, getUser,
   addRequest, addManyRequests, getRequest, listRequests, setRequestStatus, deleteRequest,
+  listRequestsLastHours, listRequestsByDay, listPendingOlderThan,
 };
