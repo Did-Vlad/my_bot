@@ -67,8 +67,7 @@ function saveUser(telegramId, name, role) {
 function getUser(telegramId) {
   return data.users[telegramId] || null;
 }
-
-//ЗАЯВКИ НА ВІДПУСТКУ
+//Заявки на відпустку
 function maxRequestId(requests) {
   let max = 0;
   for (const key of Object.keys(requests)) {
@@ -77,7 +76,7 @@ function maxRequestId(requests) {
   return max;
 }
 
-// ЛАБ. 11: аналог addManyReadings. Або зберігаю всі заявки, або жодної.
+//  аналог addManyReadings. Або зберігаємо всі заявки, або жодної.
 // items: [{ startDate, endDate, reason, createdAt? }]
 function addManyRequests(userId, items) {
   const user = data.users[userId];
@@ -123,7 +122,6 @@ function listRequests() {
   return Object.values(data.requests).sort((a, b) => a.id - b.id);
 }
 
-//Лаб. 12: вибірки за часом (лише читання з пам'яті) 
 function newestFirst() {
   return listRequests().reverse(); // нові зверху
 }
@@ -143,13 +141,21 @@ function listRequestsByDay(dayText) {
   });
 }
 
-// Ідея 2: заявки без рішення, що чекають довше за N годин (найстаріші першими)
+// заявки за частиною імені чи прізвища (без урахування регістру)
+function listRequestsByName(query) {
+  const needle = query.trim().toLowerCase();
+  return newestFirst().filter((r) => r.name.toLowerCase().includes(needle));
+}
+
+// Заявки без рішення, які чекають довше за N годин (найстаріші першими)
 function listPendingOlderThan(hours) {
   const toTime = Date.now() - hours * 60 * 60 * 1000;
   return listRequests().filter(
-    (r) => (r.status === 'pending' || r.status === 'thinking') && new Date(r.createdAt).getTime() <= toTime  );
+    (r) => (r.status === 'pending' || r.status === 'thinking') && new Date(r.createdAt).getTime() <= toTime
+  );
 }
 
+// UPDATE: змінити статус. Повертає заявку або null.
 function setRequestStatus(id, status) {
   const existing = data.requests[id];
   if (!existing) {
@@ -174,5 +180,5 @@ function deleteRequest(id) {
 module.exports = {
   loadData, saveUser, getUser,
   addRequest, addManyRequests, getRequest, listRequests, setRequestStatus, deleteRequest,
-  listRequestsLastHours, listRequestsByDay, listPendingOlderThan,
+  listRequestsLastHours, listRequestsByDay, listPendingOlderThan, listRequestsByName,
 };
