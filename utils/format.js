@@ -33,7 +33,7 @@ function formatAgo(iso) {
   return `${Math.floor(hours / 24)} дн тому`;
 }
 
-const STATUS_SHORT = { pending: 'очікує', approved: 'погоджено', declined: 'відхилено' };
+const STATUS_SHORT = { pending: 'очікує', thinking: 'на розгляді', approved: 'погоджено', declined: 'відхилено' };
 
 // Один рядок заявки. withName - для HR (показуємо, чия заявка)
 function formatRequestLine(request, withName) {

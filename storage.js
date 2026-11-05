@@ -147,8 +147,7 @@ function listRequestsByDay(dayText) {
 function listPendingOlderThan(hours) {
   const toTime = Date.now() - hours * 60 * 60 * 1000;
   return listRequests().filter(
-    (r) => r.status === 'pending' && new Date(r.createdAt).getTime() <= toTime
-  );
+    (r) => (r.status === 'pending' || r.status === 'thinking') && new Date(r.createdAt).getTime() <= toTime  );
 }
 
 function setRequestStatus(id, status) {

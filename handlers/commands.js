@@ -1,9 +1,11 @@
-const { BUTTONS, mainMenu, decisionButtons } = require('../keyboards');
+const {
+  BUTTONS, mainMenu, decisionButtons, deleteButton, confirmDeleteButtons,
+} = require('../keyboards');
 const { BOT_COMMANDS, HR_CHAT_ID, IMPORT_FILE } = require('../config');
 const { startCalendar } = require('./calendar');
 const { userStates } = require('../state');
 const {
-  getUser, listRequests, addManyRequests,
+  getUser, getRequest, deleteRequest, listRequests, addManyRequests,
   listRequestsLastHours, listRequestsByDay, listPendingOlderThan,
 } = require('../storage');
 const { parseNumber, parseJson, isInRange, parseHours, isValidDate } = require('../utils/validators');
@@ -19,6 +21,7 @@ const MAX_SHOWN_REQUESTS = 20;
 
 const STATUS_LABELS = {
   pending: 'Очікуйте на рішення',
+  thinking: 'Заявку взято на розгляд',
   approved: 'Заявку погоджено',
   declined: 'Заявку відхилено',
 };
@@ -41,6 +44,12 @@ async function startVacation(ctx) {
   await startCalendar(ctx, user);
 }
 
+const CANCELLABLE = ['pending', 'thinking']; // скасувати можна, поки немає остаточного рішення
+
+function requestLine(r) {
+  return `№${r.id}: ${formatPeriod(r)} (${r.reason}) — ${STATUS_LABELS[r.status]}`;
+}
+
 async function showMyRequests(ctx) {
   const mine = listRequests().filter((r) => r.telegramId === ctx.from.id);
 
@@ -49,13 +58,17 @@ async function showMyRequests(ctx) {
     return;
   }
   const shown = mine.slice(-MAX_SHOWN_REQUESTS);
-  const lines = shown.map((r) =>
-    `№${r.id}: ${formatPeriod(r)} (${r.reason}) — ${STATUS_LABELS[r.status]}`
-  );
+  const lines = shown.map(requestLine);
   const head = mine.length > shown.length
     ? `Твої заявки (останні ${shown.length} з ${mine.length}):`
     : 'Твої заявки:';
   await ctx.reply(head + '\n\n' + lines.join('\n'));
+
+  // Delete: під кожною ще не розглянутою заявкою кнопка «Скасувати заявку» (до 5 останніх)
+  const open = shown.filter((r) => CANCELLABLE.includes(r.status)).slice(-5);
+  for (const r of open) {
+    await ctx.reply(requestLine(r), deleteButton(r.id));
+  }
 }
 
 async function showHelp(ctx) {
@@ -122,6 +135,68 @@ async function importRequests(ctx) {
   await ctx.reply(report);
 }
 
+// ---------- Delete: співробітник скасовує свою ще не розглянуту заявку ----------
+// Перевіряємо щоразу: заявка є, вона ЙОГО, і HR ще не прийняв остаточне рішення.
+async function checkOwnOpenRequest(ctx) {
+  const id = parseInt(ctx.match[1], 10);
+  const req = getRequest(id);
+  if (!req || req.telegramId !== ctx.from.id) {
+    await ctx.answerCbQuery('Заявку не знайдено');
+    return null;
+  }
+  if (!CANCELLABLE.includes(req.status)) {
+    await ctx.answerCbQuery('Заявку вже розглянуто, скасувати не можна', { show_alert: true });
+    return null;
+  }
+  return req;
+}
+
+function registerCancel(bot) {
+  // 1) «Скасувати заявку» -> запитуємо підтвердження
+  bot.action(/^del_(\d+)$/, async (ctx) => {
+    const req = await checkOwnOpenRequest(ctx);
+    if (!req) return;
+    await ctx.answerCbQuery();
+    await ctx.editMessageText(
+      `Скасувати заявку №${req.id} (${formatPeriod(req)})? Її буде видалено.`,
+      confirmDeleteButtons(req.id)
+    );
+  });
+
+  // 2) «Так, видалити»
+  bot.action(/^delyes_(\d+)$/, async (ctx) => {
+    const req = await checkOwnOpenRequest(ctx);
+    if (!req) return;
+    try {
+      deleteRequest(req.id);
+    } catch (error) {
+      console.error('Не вдалося скасувати заявку:', error.message);
+      await ctx.answerCbQuery(SAVE_FAILED_TEXT, { show_alert: true });
+      return;
+    }
+    await ctx.answerCbQuery();
+    await ctx.editMessageText(`Заявку №${req.id} (${formatPeriod(req)}) скасовано.`);
+
+    // HR отримує повідомлення, щоб не розглядати вже неактуальну заявку
+    try {
+      await ctx.telegram.sendMessage(
+        HR_CHAT_ID,
+        `Співробітник ${req.name} скасував заявку №${req.id} (${formatPeriod(req)}).`
+      );
+    } catch (error) {
+      console.error('Не вдалося повідомити HR про скасування:', error.message);
+    }
+  });
+
+  // 3) «Ні» -> повертаємо звичайний вигляд заявки
+  bot.action(/^delno_(\d+)$/, async (ctx) => {
+    const req = await checkOwnOpenRequest(ctx);
+    if (!req) return;
+    await ctx.answerCbQuery();
+    await ctx.editMessageText(requestLine(req), deleteButton(req.id));
+  });
+}
+
 // ---------- Лаб. 12: команди про час ----------
 // Ідея 1: HR бачить усі заявки, співробітник - тільки свої
 function visibleTo(ctx, items) {
@@ -182,6 +257,8 @@ async function showPending(ctx) {
 }
 
 module.exports = (bot) => {
+  registerCancel(bot);
+
   bot.start(async (ctx) => {
     await ctx.reply('Вітаю! Це бот обліку IT-компанії. Обери дію:', mainMenu);
   });
