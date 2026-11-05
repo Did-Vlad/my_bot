@@ -257,7 +257,7 @@ async function showPending(ctx) {
   await ctx.reply(formatPeriodReport(`Без рішення понад ${hours} год`, items, withName));
 }
 
-// ---------- Лаб. 13: /report і /top ----------
+// /report і /top 
 // Для звітів відхилені заявки не рахуємо. Співробітник бачить лише свої, HR - усі.
 function reportBase(ctx) {
   const all = listRequests().filter((r) => r.status !== 'declined');
@@ -318,7 +318,7 @@ async function showTop(ctx) {
   await ctx.reply(`Найдовші відпустки (топ ${items.length}):\n` + lines.join('\n'));
 }
 
-// ---------- Лаб. 14: /daily, /remind, /reminders ----------
+// /daily, /remind, /reminders
 const MAX_REMIND_MINUTES = 7 * 24 * 60; // не далі ніж на тиждень
 const MAX_REMIND_TEXT = 200;
 
