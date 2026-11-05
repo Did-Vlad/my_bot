@@ -15,11 +15,19 @@ const mainMenu = Markup.keyboard([
 
 const rolesMenu = Markup.keyboard(ROLES.map((role) => [role])).oneTime().resize();
 
-// Кнопки HR під заявкою
+// Кнопки HR під новою заявкою
 function decisionButtons(id) {
   return Markup.inlineKeyboard([
     Markup.button.callback('Погодити', `approve_${id}`),
     Markup.button.callback('На розгляді', `thinking_${id}`),
+    Markup.button.callback('Відхилити', `decline_${id}`),
+  ]);
+}
+
+// Кнопки HR після «На розгляді»: лишається остаточне рішення
+function afterThinkingButtons(id) {
+  return Markup.inlineKeyboard([
+    Markup.button.callback('Погодити', `approve_${id}`),
     Markup.button.callback('Відхилити', `decline_${id}`),
   ]);
 }
@@ -36,4 +44,6 @@ function confirmDeleteButtons(id) {
   ]);
 }
 
-module.exports = { BUTTONS, mainMenu, rolesMenu, decisionButtons, deleteButton, confirmDeleteButtons };
+module.exports = {
+  BUTTONS, mainMenu, rolesMenu, decisionButtons, afterThinkingButtons, deleteButton, confirmDeleteButtons,
+};
