@@ -4,7 +4,19 @@ const { DATA_FILE } = require('./config');
 
 // users - користувачі (ключ - Telegram ID), requests - заявки (ключ - id заявки)
 // lastRequestId - останній виданий номер (нумерація переживає перезапуск)
-let data = { users: {}, requests: {}, lastRequestId: 0 };
+// Лаб. 14: subscribers - підписники на щоденний звіт, reminders - нагадування,
+// lastReminderId - номер останнього нагадування, lastReportDate - дата останнього звіту (ДД.ММ.РРРР)
+const EMPTY_DATA = {
+  users: {},
+  requests: {},
+  lastRequestId: 0,
+  subscribers: {},
+  reminders: {},
+  lastReminderId: 0,
+  lastReportDate: null,
+};
+
+let data = { ...EMPTY_DATA };
 
 // Кидає помилку, якщо файл пошкоджений: її ловить try/catch у main() (bot.js)
 function loadData() {
@@ -20,7 +32,7 @@ function loadData() {
 
   try {
     const parsed = JSON.parse(text);
-    data = { users: {}, requests: {}, lastRequestId: 0, ...parsed };
+    data = { ...EMPTY_DATA, ...parsed };
   } catch (error) {
     throw new Error(`Файл ${DATA_FILE} пошкоджений: ${error.message}`);
   }
@@ -36,7 +48,13 @@ function persist(next) {
 
 // Зміни робимо над КОПІЄЮ: якщо запис не вдався, у пам'яті нічого не змінилось
 function makeCopy() {
-  return { ...data, users: { ...data.users }, requests: { ...data.requests } };
+  return {
+    ...data,
+    users: { ...data.users },
+    requests: { ...data.requests },
+    subscribers: { ...data.subscribers },
+    reminders: { ...data.reminders },
+  };
 }
 
 // Спершу диск, потім пам'ять. Кидає помилку, якщо запис не вдався.
@@ -53,7 +71,7 @@ function saveUser(telegramId, name, role) {
     role,
     createdAt: existing ? existing.createdAt : new Date().toISOString(),
   };
-  const next = { ...data, users: { ...data.users, [telegramId]: user } };
+  const next = { ...makeCopy(), users: { ...data.users, [telegramId]: user } };
 
   try {
     saveChanges(next);
@@ -67,7 +85,8 @@ function saveUser(telegramId, name, role) {
 function getUser(telegramId) {
   return data.users[telegramId] || null;
 }
-//Заявки на відпустку
+
+// ---------- ЗАЯВКИ НА ВІДПУСТКУ ----------
 function maxRequestId(requests) {
   let max = 0;
   for (const key of Object.keys(requests)) {
@@ -76,7 +95,7 @@ function maxRequestId(requests) {
   return max;
 }
 
-//  аналог addManyReadings. Або зберігаємо всі заявки, або жодної.
+// ЛАБ. 11: аналог addManyReadings. Або зберігаємо всі заявки, або жодної.
 // items: [{ startDate, endDate, reason, createdAt? }]
 function addManyRequests(userId, items) {
   const user = data.users[userId];
@@ -122,6 +141,7 @@ function listRequests() {
   return Object.values(data.requests).sort((a, b) => a.id - b.id);
 }
 
+// ---------- Лаб. 12: вибірки за часом (лише читання з пам'яті) ----------
 function newestFirst() {
   return listRequests().reverse(); // нові зверху
 }
@@ -141,21 +161,14 @@ function listRequestsByDay(dayText) {
   });
 }
 
-// заявки за частиною імені чи прізвища (без урахування регістру)
-function listRequestsByName(query) {
-  const needle = query.trim().toLowerCase();
-  return newestFirst().filter((r) => r.name.toLowerCase().includes(needle));
-}
-
-// Заявки без рішення, які чекають довше за N годин (найстаріші першими)
+// Ідея 2: заявки без рішення, що чекають довше за N годин (найстаріші першими)
 function listPendingOlderThan(hours) {
   const toTime = Date.now() - hours * 60 * 60 * 1000;
   return listRequests().filter(
-    (r) => (r.status === 'pending' || r.status === 'thinking') && new Date(r.createdAt).getTime() <= toTime
+    (r) => r.status === 'pending' && new Date(r.createdAt).getTime() <= toTime
   );
 }
 
-// UPDATE: змінити статус. Повертає заявку або null.
 function setRequestStatus(id, status) {
   const existing = data.requests[id];
   if (!existing) {
@@ -177,8 +190,79 @@ function deleteRequest(id) {
   return true;
 }
 
-module.exports = {
-  loadData, saveUser, getUser,
-  addRequest, addManyRequests, getRequest, listRequests, setRequestStatus, deleteRequest,
-  listRequestsLastHours, listRequestsByDay, listPendingOlderThan, listRequestsByName,
+// ---------- Лаб. 14: підписники, нагадування, дата останнього звіту ----------
+function addSubscriber(userId, chatId) {
+  const copy = makeCopy();
+  copy.subscribers[userId] = { userId, chatId, subscribedAt: new Date().toISOString() };
+  saveChanges(copy);
+}
+
+function removeSubscriber(userId) {
+  if (!data.subscribers[userId]) {
+    return false;
+  }
+  const copy = makeCopy();
+  delete copy.subscribers[userId];
+  saveChanges(copy);
+  return true;
+}
+
+function isSubscribed(userId) {
+  return Boolean(data.subscribers[userId]);
+}
+
+function listSubscribers() {
+  return Object.values(data.subscribers);
+}
+
+// dueAt - час спрацювання у форматі ISO
+function addReminder(userId, chatId, text, dueAt) {
+  const copy = makeCopy();
+  copy.lastReminderId += 1;
+  const reminder = {
+    id: copy.lastReminderId,
+    userId,
+    chatId,
+    text,
+    dueAt,
+    createdAt: new Date().toISOString(),
+  };
+  copy.reminders[reminder.id] = reminder;
+  saveChanges(copy);
+  return reminder;
+}
+
+function deleteReminder(id) {
+  if (!data.reminders[id]) {
+    return false;
+  }
+  const copy = makeCopy();
+  delete copy.reminders[id];
+  saveChanges(copy);
+  return true;
+}
+
+// Нагадування користувача, найближчі першими
+function listReminders(userId) {
+  return Object.values(data.reminders)
+    .filter((r) => r.userId === userId)
+    .sort((a, b) => new Date(a.dueAt) - new Date(b.dueAt));
+}
+
+// Нагадування, час яких уже настав (nowMs - у мілісекундах)
+function listDueReminders(nowMs) {
+  return Object.values(data.reminders).filter((r) => new Date(r.dueAt).getTime() <= nowMs);
+}
+
+function getLastReportDate() {
+  return data.lastReportDate;
+}
+
+function setLastReportDate(dayText) {
+  const copy = makeCopy();
+  copy.lastReportDate = dayText;
+  saveChanges(copy);
+}
+
+module.exports = {loadData, saveUser, getUser, addRequest, addManyRequests, getRequest, listRequests, setRequestStatus, deleteRequest,listRequestsLastHours, listRequestsByDay, listPendingOlderThan, addSubscriber, removeSubscriber, isSubscribed, listSubscribers, addReminder, deleteReminder, listReminders, listDueReminders, getLastReportDate, setLastReportDate,
 };

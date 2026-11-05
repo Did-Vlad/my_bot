@@ -2,14 +2,20 @@ const { BUTTONS, mainMenu, decisionButtons, deleteButton, confirmDeleteButtons }
 const { BOT_COMMANDS, HR_CHAT_ID, IMPORT_FILE, VACATION_DAYS_PER_YEAR, ROLES } = require('../config');
 const { startCalendar } = require('./calendar');
 const { userStates } = require('../state');
-const {getUser, getRequest, deleteRequest, listRequests, addManyRequests,listRequestsLastHours, listRequestsByDay, listPendingOlderThan,} = require('../storage');
+const {
+  getUser, getRequest, deleteRequest, listRequests, addManyRequests,
+  listRequestsLastHours, listRequestsByDay, listPendingOlderThan,
+  addSubscriber, removeSubscriber, isSubscribed, addReminder, listReminders,
+} = require('../storage');
 const { parseNumber, parseJson, isInRange, parseHours, parseCount, isValidDate } = require('../utils/validators');
 const { evaluateReview } = require('../utils/review');
 const csv = require('../utils/csv');
 const { filterAvailable } = require('../utils/availability');
 const { vacationSummary, topValues, requestDays } = require('../utils/stats');
-const {SAVE_FAILED_TEXT, formatPeriod, formatHrMessage, formatImportReport, sortErrors,
-formatPeriodReport, formatStatsReport,} = require('../utils/format');
+const {
+  SAVE_FAILED_TEXT, formatPeriod, formatHrMessage, formatImportReport, sortErrors,
+  formatPeriodReport, formatStatsReport,
+} = require('../utils/format');
 
 const MAX_IMPORT = 20; // скільки заявок можна імпортувати за раз
 const MAX_SHOWN_REQUESTS = 20;
@@ -70,7 +76,7 @@ async function showHelp(ctx) {
   await ctx.reply(HELP_TEXT);
 }
 
-//команда /import
+// ---------- ЛАБ. 11: команда /import ----------
 async function importRequests(ctx) {
   const user = getUser(ctx.from.id);
   if (!user) {
@@ -130,7 +136,7 @@ async function importRequests(ctx) {
   await ctx.reply(report);
 }
 
-//Delete: співробітник скасовує свою ще не розглянуту заявку
+// ---------- Delete: співробітник скасовує свою ще не розглянуту заявку ----------
 // Перевіряємо щоразу: заявка є, вона ЙОГО, і HR ще не прийняв остаточне рішення.
 async function checkOwnOpenRequest(ctx) {
   const id = parseInt(ctx.match[1], 10);
@@ -192,7 +198,7 @@ function registerCancel(bot) {
   });
 }
 
-//команди про час
+// ---------- Лаб. 12: команди про час ----------
 // Ідея 1: HR бачить усі заявки, співробітник - тільки свої
 function visibleTo(ctx, items) {
   if (ctx.from.id === HR_CHAT_ID) {
@@ -251,7 +257,7 @@ async function showPending(ctx) {
   await ctx.reply(formatPeriodReport(`Без рішення понад ${hours} год`, items, withName));
 }
 
-// /report і /top
+// ---------- Лаб. 13: /report і /top ----------
 // Для звітів відхилені заявки не рахуємо. Співробітник бачить лише свої, HR - усі.
 function reportBase(ctx) {
   const all = listRequests().filter((r) => r.status !== 'declined');
@@ -263,9 +269,9 @@ function nameKey(text) {
   return text.toLowerCase().split(/\s+/).filter(Boolean).sort().join(' ');
 }
 
-// /report - усі (HR) або свої (співробітник)
-// /report (прик. DevOps) - тільки за роллю (HR)
-// /report (прик. Діденко Владислав) - тільки за повним ПІБ (HR)
+// /report                   - усі (HR) або свої (співробітник)
+// /report DevOps            - тільки за роллю (HR)
+// /report Діденко Владислав - тільки за повним ПІБ (HR)
 async function showReport(ctx) {
   const filter = ctx.message.text.split(' ').slice(1).join(' ').trim();
   const isHr = ctx.from.id === HR_CHAT_ID;
@@ -312,6 +318,73 @@ async function showTop(ctx) {
   await ctx.reply(`Найдовші відпустки (топ ${items.length}):\n` + lines.join('\n'));
 }
 
+// ---------- Лаб. 14: /daily, /remind, /reminders ----------
+const MAX_REMIND_MINUTES = 7 * 24 * 60; // не далі ніж на тиждень
+const MAX_REMIND_TEXT = 200;
+
+// /daily - увімкнути чи вимкнути щоденний звіт о 08:00 (або /daily on, /daily off)
+async function showDaily(ctx) {
+  const arg = (ctx.message.text.split(' ')[1] || '').toLowerCase();
+  const subscribed = isSubscribed(ctx.from.id);
+  const wantOn = arg === 'on' ? true : arg === 'off' ? false : !subscribed;
+  try {
+    if (wantOn) {
+      addSubscriber(ctx.from.id, ctx.chat.id);
+    } else {
+      removeSubscriber(ctx.from.id);
+    }
+  } catch (error) {
+    console.error('daily:', error.message);
+    await ctx.reply(SAVE_FAILED_TEXT);
+    return;
+  }
+  await ctx.reply(wantOn
+    ? 'Щоденний звіт увімкнено: щодня о 08:00 за Києвом.'
+    : 'Щоденний звіт вимкнено.');
+}
+
+// /remind <хвилини> <текст>
+async function showRemind(ctx) {
+  const parts = ctx.message.text.split(' ');
+  const minutes = Number(parts[1]);
+  const text = parts.slice(2).join(' ').trim();
+
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_REMIND_MINUTES
+      || text === '' || text.length > MAX_REMIND_TEXT) {
+    await ctx.reply(
+      'Формат: /remind <хвилини> <текст>, наприклад /remind 30 подзвонити HR.\n' +
+      `Хвилини: ціле від 1 до ${MAX_REMIND_MINUTES}, текст до ${MAX_REMIND_TEXT} символів.`
+    );
+    return;
+  }
+
+  const dueAt = new Date(Date.now() + minutes * 60 * 1000);
+  let reminder;
+  try {
+    reminder = addReminder(ctx.from.id, ctx.chat.id, text, dueAt.toISOString());
+  } catch (error) {
+    console.error('remind:', error.message);
+    await ctx.reply(SAVE_FAILED_TEXT);
+    return;
+  }
+  const when = dueAt.toLocaleString('uk-UA', { timeZone: 'Europe/Kiev' });
+  await ctx.reply(`Нагадування №${reminder.id} створено. Нагадаю о ${when}: ${text}`);
+}
+
+// /reminders - мої активні нагадування
+async function showReminders(ctx) {
+  const mine = listReminders(ctx.from.id);
+  if (mine.length === 0) {
+    await ctx.reply('Активних нагадувань немає. Створи: /remind 30 текст');
+    return;
+  }
+  const lines = mine.map((r) => {
+    const when = new Date(r.dueAt).toLocaleString('uk-UA', { timeZone: 'Europe/Kiev' });
+    return `№${r.id}: ${when} — ${r.text}`;
+  });
+  await ctx.reply('Твої нагадування:\n' + lines.join('\n'));
+}
+
 module.exports = (bot) => {
   registerCancel(bot);
 
@@ -333,6 +406,9 @@ module.exports = (bot) => {
   bot.command('pending', showPending);
   bot.command('report', showReport);
   bot.command('top', showTop);
+  bot.command('daily', showDaily);
+  bot.command('remind', showRemind);
+  bot.command('reminders', showReminders);
 
   bot.command(['register', 'update_profile'], async (ctx) => {
     userStates.set(ctx.from.id, {

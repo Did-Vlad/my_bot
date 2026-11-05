@@ -5,6 +5,7 @@ const registerHr = require('./handlers/hr');
 const registerCalendar = require('./handlers/calendar');
 const registerDialog = require('./handlers/dialog');
 const { loadData } = require('./storage');
+const { startScheduler } = require('./scheduler');
 
 if (!BOT_TOKEN) {
   console.error('BOT_TOKEN не задано. Перевір файл .env');
@@ -18,7 +19,6 @@ registerHr(bot);
 registerCalendar(bot);
 registerDialog(bot);
 
-
 // Остання сітка: помилки всередині обробників
 bot.catch((err, ctx) => {
   console.error(`Помилка для ${ctx.updateType}:`, err);
@@ -27,18 +27,29 @@ bot.catch((err, ctx) => {
   });
 });
 
+//таймер планувальника, щоб зупинити його разом із ботом
+let schedulerTimer = null;
+
 // Коректна зупинка по Ctrl+C
-process.once('SIGINT', () => bot.stop('SIGINT'));
-process.once('SIGTERM', () => bot.stop('SIGTERM'));
+function shutdown(signal) {
+  if (schedulerTimer) {
+    clearInterval(schedulerTimer);
+  }
+  bot.stop(signal);
+}
+process.once('SIGINT', () => shutdown('SIGINT'));
+process.once('SIGTERM', () => shutdown('SIGTERM'));
 
 // Запуск бота (неправильний токен -> 401)
 async function main() {
   try {
     loadData();
     await bot.telegram.setMyCommands(BOT_COMMANDS); // меню "/" у Telegram
+    schedulerTimer = startScheduler(bot);           // Лаб. 14: до launch(), бо launch може не завершитись
     await bot.launch(() => console.log('Бот запущено'));
   } catch (error) {
-    console.error('Не вдалося запустити бота:', error);    process.exit(1);
+    console.error('Не вдалося запустити бота:', error);
+    process.exit(1);
   }
 }
 
