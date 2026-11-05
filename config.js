@@ -29,6 +29,8 @@ const ROLES = ['Розробник', 'Тестувальник', 'PM', 'DevOps',
 // Меню команд Telegram (кнопка "/" біля поля вводу) і текст /help беруться звідси
 const BOT_COMMANDS = [
   { command: 'start', description: 'Запуск бота' },
+  { command: 'report', description: 'Звіт по відпустках: /report, /report DevOps, /report Діденко Владислав' },
+  { command: 'top', description: 'Найдовші відпустки: /top 3' },
   { command: 'register', description: "Реєстрація: ім'я, прізвище, роль" },
   { command: 'me', description: 'Хто я: мої дані з файлу' },
   { command: 'vacation', description: 'Подати заявку на відпустку' },

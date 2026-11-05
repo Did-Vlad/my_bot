@@ -1,20 +1,15 @@
-const {
-  BUTTONS, mainMenu, decisionButtons, deleteButton, confirmDeleteButtons,
-} = require('../keyboards');
-const { BOT_COMMANDS, HR_CHAT_ID, IMPORT_FILE } = require('../config');
+const { BUTTONS, mainMenu, decisionButtons, deleteButton, confirmDeleteButtons } = require('../keyboards');
+const { BOT_COMMANDS, HR_CHAT_ID, IMPORT_FILE, VACATION_DAYS_PER_YEAR, ROLES } = require('../config');
 const { startCalendar } = require('./calendar');
 const { userStates } = require('../state');
-const {
-  getUser, getRequest, deleteRequest, listRequests, addManyRequests,
-  listRequestsLastHours, listRequestsByDay, listPendingOlderThan,
-} = require('../storage');
-const { parseNumber, parseJson, isInRange, parseHours, isValidDate } = require('../utils/validators');
+const {getUser, getRequest, deleteRequest, listRequests, addManyRequests,listRequestsLastHours, listRequestsByDay, listPendingOlderThan,} = require('../storage');
+const { parseNumber, parseJson, isInRange, parseHours, parseCount, isValidDate } = require('../utils/validators');
 const { evaluateReview } = require('../utils/review');
 const csv = require('../utils/csv');
 const { filterAvailable } = require('../utils/availability');
-const {
-  SAVE_FAILED_TEXT, formatPeriod, formatHrMessage, formatImportReport, sortErrors, formatPeriodReport,
-} = require('../utils/format');
+const { vacationSummary, topValues, requestDays } = require('../utils/stats');
+const {SAVE_FAILED_TEXT, formatPeriod, formatHrMessage, formatImportReport, sortErrors,
+formatPeriodReport, formatStatsReport,} = require('../utils/format');
 
 const MAX_IMPORT = 20; // скільки заявок можна імпортувати за раз
 const MAX_SHOWN_REQUESTS = 20;
@@ -75,7 +70,7 @@ async function showHelp(ctx) {
   await ctx.reply(HELP_TEXT);
 }
 
-// ---------- ЛАБ. 11: команда /import ----------
+//команда /import
 async function importRequests(ctx) {
   const user = getUser(ctx.from.id);
   if (!user) {
@@ -135,7 +130,7 @@ async function importRequests(ctx) {
   await ctx.reply(report);
 }
 
-// ---------- Delete: співробітник скасовує свою ще не розглянуту заявку ----------
+//Delete: співробітник скасовує свою ще не розглянуту заявку
 // Перевіряємо щоразу: заявка є, вона ЙОГО, і HR ще не прийняв остаточне рішення.
 async function checkOwnOpenRequest(ctx) {
   const id = parseInt(ctx.match[1], 10);
@@ -197,7 +192,7 @@ function registerCancel(bot) {
   });
 }
 
-// ---------- Лаб. 12: команди про час ----------
+//команди про час
 // Ідея 1: HR бачить усі заявки, співробітник - тільки свої
 function visibleTo(ctx, items) {
   if (ctx.from.id === HR_CHAT_ID) {
@@ -206,14 +201,14 @@ function visibleTo(ctx, items) {
   return { items: items.filter((r) => r.telegramId === ctx.from.id), withName: false };
 }
 
-// Крок 1: /time. Явний timeZone, не getHours()
+// /time. Явний timeZone, не getHours()
 async function showTime(ctx) {
   const now = new Date();
   const kyiv = now.toLocaleString('uk-UA', { timeZone: 'Europe/Kiev' });
   await ctx.reply(`Зараз у Києві: ${kyiv}\nUTC (так час зберігається у файлі): ${now.toISOString()}`);
 }
 
-// Крок 5: /last N
+// /last N
 async function showLast(ctx) {
   const parts = ctx.message.text.split(' ');
   const hours = parseHours(parts[1]);
@@ -225,7 +220,7 @@ async function showLast(ctx) {
   await ctx.reply(formatPeriodReport(`За останні ${hours} год`, items, withName));
 }
 
-// Крок 6: /day ДД.ММ.РРРР
+// /day ДД.ММ.РРРР
 async function showDay(ctx) {
   const parts = ctx.message.text.split(' ');
   const dayText = parts[1];
@@ -256,6 +251,67 @@ async function showPending(ctx) {
   await ctx.reply(formatPeriodReport(`Без рішення понад ${hours} год`, items, withName));
 }
 
+// /report і /top
+// Для звітів відхилені заявки не рахуємо. Співробітник бачить лише свої, HR - усі.
+function reportBase(ctx) {
+  const all = listRequests().filter((r) => r.status !== 'declined');
+  return ctx.from.id === HR_CHAT_ID ? all : all.filter((r) => r.telegramId === ctx.from.id);
+}
+
+// Слова імені без урахування регістру й порядку: «Діденко Владислав» = «владислав діденко»
+function nameKey(text) {
+  return text.toLowerCase().split(/\s+/).filter(Boolean).sort().join(' ');
+}
+
+// /report - усі (HR) або свої (співробітник)
+// /report (прик. DevOps) - тільки за роллю (HR)
+// /report (прик. Діденко Владислав) - тільки за повним ПІБ (HR)
+async function showReport(ctx) {
+  const filter = ctx.message.text.split(' ').slice(1).join(' ').trim();
+  const isHr = ctx.from.id === HR_CHAT_ID;
+  let items = reportBase(ctx);
+  let title = isHr ? 'Звіт по всіх заявках (без відхилених)' : 'Звіт по твоїх заявках (без відхилених)';
+
+  if (filter !== '') {
+    if (!isHr) {
+      await ctx.reply('Фільтри за роллю і ПІБ доступні тільки HR-менеджеру.');
+      return;
+    }
+    const role = ROLES.find((r) => r.toLowerCase() === filter.toLowerCase());
+    if (role) {
+      items = items.filter((r) => r.role === role);
+      title = `Звіт за роллю «${role}» (без відхилених)`;
+    } else if (filter.split(/\s+/).length >= 2) {
+      items = items.filter((r) => nameKey(r.name) === nameKey(filter));
+      title = `Звіт за співробітником «${filter}» (без відхилених)`;
+    } else {
+      await ctx.reply(`Вкажи роль (${ROLES.join(', ')}) або повне ПІБ: /report Діденко Владислав`);
+      return;
+    }
+  }
+  await ctx.reply(formatStatsReport(title, items));
+}
+
+// /top [N]: N найдовших відпусток (без відхилених)
+async function showTop(ctx) {
+  const count = parseCount(ctx.message.text.split(' ')[1]);
+  if (count === null) {
+    await ctx.reply('Формат: /top <N>, наприклад /top 3 (ціле від 1 до 10). Без числа - 3.');
+    return;
+  }
+  const items = topValues(reportBase(ctx), count);
+  if (items.length === 0) {
+    await ctx.reply('Заявок немає.');
+    return;
+  }
+  const withName = ctx.from.id === HR_CHAT_ID;
+  const lines = items.map((r, i) => {
+    const who = withName ? `${r.name}, ` : '';
+    return `${i + 1}. ${who}${formatPeriod(r)}, ${requestDays(r)} дн (${r.reason})`;
+  });
+  await ctx.reply(`Найдовші відпустки (топ ${items.length}):\n` + lines.join('\n'));
+}
+
 module.exports = (bot) => {
   registerCancel(bot);
 
@@ -275,6 +331,8 @@ module.exports = (bot) => {
   bot.command('day', showDay);
   bot.command('today', showToday);
   bot.command('pending', showPending);
+  bot.command('report', showReport);
+  bot.command('top', showTop);
 
   bot.command(['register', 'update_profile'], async (ctx) => {
     userStates.set(ctx.from.id, {

@@ -42,7 +42,19 @@ function parseHours(text) {
   return value;
 }
 
-// Лаб. 12: дата ДД.ММ.РРРР, яка існує в календарі
+//скільки записів показати в /top. Без числа - 3; ціле від 1 до 10, інакше null
+function parseCount(text) {
+  if (text === undefined) {
+    return 3;
+  }
+  const value = parseNumber(text);
+  if (value === null || !Number.isInteger(value) || value < 1 || value > 10) {
+    return null;
+  }
+  return value;
+}
+
+// дата ДД.ММ.РРРР, яка існує в календарі
 function isValidDate(text) {
   return typeof text === 'string' && parseDate(text) !== null;
 }
@@ -57,4 +69,4 @@ function parseJson(text) {
   }
 }
 
-module.exports = { parseNumber, isNonEmpty, isInRange, isValidName, parseDate, parseHours, isValidDate, parseJson };
+module.exports = { parseNumber, isNonEmpty, isInRange, isValidName, parseDate, parseHours, parseCount, isValidDate, parseJson };
