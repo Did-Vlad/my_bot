@@ -10,6 +10,8 @@ const { startCalendar } = require('./calendar');
 const MAX_REASON_LENGTH = 200;
 
 module.exports = (bot) => {
+  // Загальний текстовий обробник: кроки діалогів.
+  // Дати обираються кнопками календаря (handlers/calendar.js), тут їх немає.
   bot.on('text', async (ctx) => {
     const state = userStates.get(ctx.from.id);
 
@@ -48,6 +50,7 @@ module.exports = (bot) => {
         return;
       }
 
+      // Запис у файл: saveUser повертає true/false, сама помилку не кидає
       const name = `${state.lastName} ${state.firstName}`;
       const ok = saveUser(ctx.from.id, name, text);
 
@@ -57,12 +60,14 @@ module.exports = (bot) => {
         return;
       }
 
+      // Якщо це лише реєстрація / оновлення профілю, на цьому все
       if (state.profileOnly) {
         userStates.delete(ctx.from.id);
         await ctx.reply(`Зареєстровано: ${name}, ${text}.`, mainMenu);
         return;
       }
 
+      // Інакше продовжуємо подачу заявки: відкриваємо календар
       await ctx.reply(`Зареєстровано: ${name}, ${text}.`, mainMenu);
       await startCalendar(ctx, {
         firstName: state.firstName,
@@ -95,6 +100,7 @@ module.exports = (bot) => {
       return;
     }
 
+    // Поки користувач вибирає дати в календарі, текст не приймаємо
     if (String(state.step).startsWith('pick_')) {
       await ctx.reply('Обери дату кнопками під календарем або скасуй: /cancel');
       return;
@@ -121,6 +127,7 @@ module.exports = (bot) => {
       const answer = text.toLowerCase();
 
       if (answer === 'так') {
+        // 1) Зберігаємо заявку у файл (ім'я й роль storage бере зі збереженого користувача)
         let request;
         try {
           request = addRequest(ctx.from.id, {
@@ -135,21 +142,11 @@ module.exports = (bot) => {
           return;
         }
 
+        // 2) Відправляємо HR ОДНЕ повідомлення.
+        // Ризик: неправильний HR_CHAT_ID або HR не натискав /start
         let sent = false;
         try {
-await ctx.telegram.sendMessage(HR_CHAT_ID, formatHrMessage(request), decisionButtons(request.id));
           await ctx.telegram.sendMessage(HR_CHAT_ID, formatHrMessage(request), decisionButtons(request.id));
-
-          const hrMessage = await ctx.telegram.sendMessage(
-            HR_CHAT_ID,
-            `Нова заявка №${id} на відпустку\n` +
-            `Співробітник: ${fullName}\n` +
-            `Роль: ${user.role}\n` +
-            `Період: ${state.start} — ${state.end}\n` +
-            `Причина: ${state.reason}`,
-            decisionButtons(id)
-          );
-          vacationRequests.get(id).hrMessageId = hrMessage.message_id; // ЗМІНЕНО: було hrMessage
           sent = true;
         } catch (error) {
           console.error('Не вдалося відправити заявку HR:', error.message);
@@ -158,6 +155,7 @@ await ctx.telegram.sendMessage(HR_CHAT_ID, formatHrMessage(request), decisionBut
         if (sent) {
           await ctx.reply(`Заявку №${request.id} відправлено HR-менеджеру. Очікуй на рішення.`);
         } else {
+          // HR не отримав заявку: прибираємо її, щоб користувач міг подати ще раз
           try {
             deleteRequest(request.id);
           } catch (error) {
