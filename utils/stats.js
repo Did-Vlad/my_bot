@@ -1,4 +1,4 @@
-// Підрахунки по заявках (лише читання, без Telegram і файлів). Лаб. 13
+// Підрахунки по заявках (лише читання, без Telegram і файлів).
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // 'YYYY-MM-DD' -> число (мс від 1970, північ за UTC). UTC, щоб літній час не впливав на різницю днів
@@ -32,7 +32,7 @@ function vacationSummary(requests, year) {
   return { approved, waiting };
 }
 
-// «Значення» запису - тривалість відпустки в днях (аналог value з датчиків у слайдах).
+// «Значення» запису - тривалість відпустки в днях.
 function requestDays(request) {
   return Math.round((isoToMs(request.endDate) - isoToMs(request.startDate)) / DAY_MS) + 1;
 }
