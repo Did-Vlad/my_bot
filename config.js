@@ -50,9 +50,21 @@ const BOT_COMMANDS = [
   { command: 'data', description: 'Розбір JSON: /data {"kpi": 85, "experience": 12}' },
   { command: 'cancel', description: 'Скасувати поточний діалог' },
   { command: 'my_id', description: 'Показати мій chat id' },
+  { command: 'subscribe', description: 'Підписатись на тему: /subscribe alert' },
+  { command: 'unsubscribe', description: 'Відписатись від теми: /subscribe alert' },
+  { command: 'subscriptions', description: ' Мої підписки' },
+  { command: 'broadcast', description: 'Розсилка новин(лише адмінистратори!)' },
   { command: 'help', description: 'Список команд' },
 ];
-
+const TOPICS ={
+  report: 'Звіт по відпустках', top: 'Найдовші відпустки', register: 'Реєстрація', me: 'Хто я',
+  vacation: 'Подати заявку на відпустку',
+  News: 'новини від администратора',};
+  
+  const ALERT_MIN = 1;
+  const ALERT_MAX = 20; //Аномалія, якщо відпустка 1 <= && => 20 днів
+   
+  const ADMIN_ID = Number(process.env.ADMIN_CHAT_ID) || 0; //Адміністратор 
+  const BROADCAST_PAUSE_MS = 50; //Пауза між розсилками в 50мс
 module.exports = {
-  BOT_TOKEN, HR_CHAT_ID, DATA_FILE, IMPORT_FILE, MONTHS_AHEAD, MAX_OFF_PER_ROLE, ROLES, BOT_COMMANDS,
-};
+  BOT_TOKEN, HR_CHAT_ID, DATA_FILE, IMPORT_FILE, MONTHS_AHEAD, MAX_OFF_PER_ROLE, ROLES, BOT_COMMANDS, TOPICS, ALERT_MIN, ALERT_MAX, ADMIN_ID, BROADCAST_PAUSE_MS};
