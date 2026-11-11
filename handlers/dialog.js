@@ -5,15 +5,21 @@ const { saveUser, addRequest, deleteRequest } = require('../storage');
 const { parseNumber, isNonEmpty, isInRange, isValidName } = require('../utils/validators');
 const { evaluateReview } = require('../utils/review');
 const { SAVE_FAILED_TEXT, formatHrMessage } = require('../utils/format');
+const alerts = require('../alerts');
 const { startCalendar } = require('./calendar');
 
 const MAX_REASON_LENGTH = 200;
 
 module.exports = (bot) => {
-  // Загальний текстовий обробник: кроки діалогів.
+  // Загальний текстовий оsбробник: кроки діалогів.
   // Дати обираються кнопками календаря (handlers/calendar.js), тут їх немає.
   bot.on('text', async (ctx) => {
     const state = userStates.get(ctx.from.id);
+
+    if (sent){
+      alerts.checkRequest(bot, requst); //Якщо дуже довга відпустка (>20 днів), то всім хто підписаний на alert приходить сповіщеня
+      await ctx.reply('Заявка №${requst.id} відправлено HR-менеджеру на розгляд. Очікуйте на рішення.')
+    }
 
     if (!state) {
       await ctx.reply('Не розпізнав команду, напиши /help');
