@@ -1,3 +1,6 @@
+const config = require('../config');
+const broadcaster = require('../broadcast');
+const alerts = require('../alerts');
 const { BUTTONS, mainMenu, decisionButtons, deleteButton, confirmDeleteButtons } = require('../keyboards');
 const { BOT_COMMANDS, HR_CHAT_ID, IMPORT_FILE, VACATION_DAYS_PER_YEAR, ROLES } = require('../config');
 const { startCalendar } = require('./calendar');
@@ -6,6 +9,7 @@ const {
   getUser, getRequest, deleteRequest, listRequests, addManyRequests,
   listRequestsLastHours, listRequestsByDay, listPendingOlderThan,
   addSubscriber, removeSubscriber, isSubscribed, addReminder, listReminders,
+  listSubscribers,
 } = require('../storage');
 const { parseNumber, parseJson, isInRange, parseHours, parseCount, isValidDate } = require('../utils/validators');
 const { evaluateReview } = require('../utils/review');
@@ -29,7 +33,7 @@ const STATUS_LABELS = {
 
 const HELP_TEXT =
   'Доступні команди:\n' +
-  BOT_COMMANDS.map((c) => `/${c.command} - ${c.description}`).join('\n') +
+  BOT_COMMANDS.map((c) => `/${c.command}\n${c.description}`).join('\n') +
   '\n\nКнопка "Моє KPI" - те саме, що /review, але покроково';
 
 async function startVacation(ctx) {
@@ -121,6 +125,7 @@ async function importRequests(ctx) {
 
   let hrFailed = 0;
   for (const request of created) {
+    alerts.checkRequest(ctx, request); // ctx теж має поле telegram
     try {
       await ctx.telegram.sendMessage(HR_CHAT_ID, formatHrMessage(request), decisionButtons(request.id));
     } catch (error) {
@@ -136,7 +141,7 @@ async function importRequests(ctx) {
   await ctx.reply(report);
 }
 
-// ---------- Delete: співробітник скасовує свою ще не розглянуту заявку ----------
+//Delete: співробітник скасовує свою ще не розглянуту заявку
 // Перевіряємо щоразу: заявка є, вона ЙОГО, і HR ще не прийняв остаточне рішення.
 async function checkOwnOpenRequest(ctx) {
   const id = parseInt(ctx.match[1], 10);
@@ -198,7 +203,7 @@ function registerCancel(bot) {
   });
 }
 
-// ---------- Лаб. 12: команди про час ----------
+// Лаб. 12: команди про час
 // Ідея 1: HR бачить усі заявки, співробітник - тільки свої
 function visibleTo(ctx, items) {
   if (ctx.from.id === HR_CHAT_ID) {
@@ -322,16 +327,96 @@ async function showTop(ctx) {
 const MAX_REMIND_MINUTES = 7 * 24 * 60; // не далі ніж на тиждень
 const MAX_REMIND_TEXT = 200;
 
+// Тему перевіряємо циклом по словнику
+function isTopic(name) {
+  for (const topic in config.TOPICS) {
+    if (topic === name) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function topicsText() {
+  let text = '';
+  for (const topic in config.TOPICS) {
+    text = text + '\n' + topic + ' — ' + config.TOPICS[topic];
+  }
+  return text;
+}
+
+async function showId(ctx) {
+  await ctx.reply('Твій Telegram ID: ' + ctx.from.id);
+}
+
+async function showSubscribe(ctx) {
+  const topic = ctx.message.text.split(' ')[1];
+  if (!isTopic(topic)) {
+    await ctx.reply('Формат: /subscribe <тема>. Теми:' + topicsText());
+    return;
+  }
+  try {
+    addSubscriber(topic, ctx.from.id);
+    await ctx.reply('Підписано: ' + config.TOPICS[topic] + '.');
+  } catch (error) {
+    console.error('subscribe:', error.message);
+    await ctx.reply(SAVE_FAILED_TEXT);
+  }
+}
+
+async function showUnsubscribe(ctx) {
+  const topic = ctx.message.text.split(' ')[1];
+  if (!isTopic(topic)) {
+    await ctx.reply('Формат: /unsubscribe <тема>. Теми:' + topicsText());
+    return;
+  }
+  try {
+    removeSubscriber(topic, ctx.from.id);
+    await ctx.reply('Відписано: ' + config.TOPICS[topic] + '.');
+  } catch (error) {
+    console.error('unsubscribe:', error.message);
+    await ctx.reply(SAVE_FAILED_TEXT);
+  }
+}
+
+async function showSubscriptions(ctx) {
+  let text = 'Твої підписки:';
+  for (const topic in config.TOPICS) {
+    const mark = isSubscribed(topic, ctx.from.id) ? '✔' : '✖';
+    text = text + '\n' + mark + ' ' + topic + ' — ' + config.TOPICS[topic];
+  }
+  await ctx.reply(text);
+}
+
+// /broadcast <текст>: лише адміністратор, розсилка підписникам news
+function registerBroadcast(bot) {
+  bot.command('broadcast', async (ctx) => {
+    if (ctx.from.id !== config.ADMIN_ID) {
+      await ctx.reply('Ця команда лише для адміністратора.');
+      return;
+    }
+    const text = ctx.message.text.split(' ').slice(1).join(' ').trim();
+    if (text === '' || text.length > 1000) {
+      await ctx.reply('Формат: /broadcast <текст> (до 1000 символів).');
+      return;
+    }
+    const total = listSubscribers('news').length;
+    await ctx.reply('Розсилку запущено. Підписників теми news: ' + total);
+    const result = await broadcaster.broadcast(bot, 'news', '📢 ' + text);
+    await ctx.reply('Розсилку завершено. Доставлено: ' + result.delivered + ', помилок: ' + result.failed);
+  });
+}
+
 // /daily - увімкнути чи вимкнути щоденний звіт о 08:00 (або /daily on, /daily off)
 async function showDaily(ctx) {
   const arg = (ctx.message.text.split(' ')[1] || '').toLowerCase();
-  const subscribed = isSubscribed(ctx.from.id);
+  const subscribed = isSubscribed('report', ctx.from.id);
   const wantOn = arg === 'on' ? true : arg === 'off' ? false : !subscribed;
   try {
     if (wantOn) {
-      addSubscriber(ctx.from.id, ctx.chat.id);
+      addSubscriber('report', ctx.from.id);
     } else {
-      removeSubscriber(ctx.from.id);
+      removeSubscriber('report', ctx.from.id);
     }
   } catch (error) {
     console.error('daily:', error.message);
@@ -387,6 +472,7 @@ async function showReminders(ctx) {
 
 module.exports = (bot) => {
   registerCancel(bot);
+  registerBroadcast(bot);
 
   bot.start(async (ctx) => {
     await ctx.reply('Вітаю! Це бот обліку IT-компанії. Обери дію:', mainMenu);
@@ -409,6 +495,10 @@ module.exports = (bot) => {
   bot.command('daily', showDaily);
   bot.command('remind', showRemind);
   bot.command('reminders', showReminders);
+  bot.command('id', showId);
+  bot.command('subscribe', showSubscribe);
+  bot.command('unsubscribe', showUnsubscribe);
+  bot.command('subscriptions', showSubscriptions);
 
   bot.command(['register', 'update_profile'], async (ctx) => {
     userStates.set(ctx.from.id, {
