@@ -18,3 +18,5 @@ function checkRequest(request){
      return true; //тільки в межех норм надається відпуска 
     }
 }
+
+module.exports = { checkRequest, broadcaster };
