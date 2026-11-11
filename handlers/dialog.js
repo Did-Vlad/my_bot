@@ -1,3 +1,4 @@
+// handlers/dialog.js
 const { HR_CHAT_ID, ROLES } = require('../config');
 const { mainMenu, rolesMenu, decisionButtons } = require('../keyboards');
 const { userStates } = require('../state');
@@ -11,15 +12,10 @@ const { startCalendar } = require('./calendar');
 const MAX_REASON_LENGTH = 200;
 
 module.exports = (bot) => {
-  // Загальний текстовий оsбробник: кроки діалогів.
+  // Загальний текстовий обробник: кроки діалогів.
   // Дати обираються кнопками календаря (handlers/calendar.js), тут їх немає.
   bot.on('text', async (ctx) => {
     const state = userStates.get(ctx.from.id);
-
-    if (sent){
-      alerts.checkRequest(bot, requst); //Якщо дуже довга відпустка (>20 днів), то всім хто підписаний на alert приходить сповіщеня
-      await ctx.reply('Заявка №${requst.id} відправлено HR-менеджеру на розгляд. Очікуйте на рішення.')
-    }
 
     if (!state) {
       await ctx.reply('Не розпізнав команду, напиши /help');
@@ -133,7 +129,7 @@ module.exports = (bot) => {
       const answer = text.toLowerCase();
 
       if (answer === 'так') {
-        // 1) Зберігаємо заявку у файл (ім'я й роль storage бере зі збереженого користувача)
+        // 1) Зберігаємо заявку у файл
         let request;
         try {
           request = addRequest(ctx.from.id, {
@@ -148,8 +144,7 @@ module.exports = (bot) => {
           return;
         }
 
-        // 2) Відправляємо HR ОДНЕ повідомлення.
-        // Ризик: неправильний HR_CHAT_ID або HR не натискав /start
+        // 2) Відправляємо HR повідомлення
         let sent = false;
         try {
           await ctx.telegram.sendMessage(HR_CHAT_ID, formatHrMessage(request), decisionButtons(request.id));
@@ -159,7 +154,9 @@ module.exports = (bot) => {
         }
 
         if (sent) {
-          await ctx.reply(`Заявку №${request.id} відправлено HR-менеджеру. Очікуй на рішення.`);
+          // Якщо відпустка аномальна (перевищує ліміти), сповіщаємо підписників теми alert
+          alerts.checkRequest(bot, request);
+          await ctx.reply(`Заявку №${request.id} відправлено HR-менеджеру на розгляд. Очікуйте на рішення.`);
         } else {
           // HR не отримав заявку: прибираємо її, щоб користувач міг подати ще раз
           try {
