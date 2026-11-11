@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { DATA_FILE } = require('./config');
-const {DATA_FILE, TOPICS} = require('./config')
+const {DATA_FILE} = require('./config')
 
 // users - користувачі (ключ - Telegram ID), requests - заявки (ключ - id заявки)
 // lastRequestId - останній виданий номер (нумерація переживає перезапуск)
