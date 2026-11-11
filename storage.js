@@ -1,44 +1,47 @@
 const fs = require('fs');
 const path = require('path');
-const {DATA_FILE} = require('./config');
+const { DATA_FILE } = require('./config');
 
 // users - користувачі (ключ - Telegram ID), requests - заявки (ключ - id заявки)
 // lastRequestId - останній виданий номер (нумерація переживає перезапуск)
-// Лаб. 14: subscribers - підписники на щоденний звіт, reminders - нагадування,
+// Лаб. 14: subscriptions - підписники на теми, reminders - нагадування,
 // lastReminderId - номер останнього нагадування, lastReportDate - дата останнього звіту (ДД.ММ.РРРР)
 const EMPTY_DATA = () => {
-  return{
-  users: {},
-  requests: {},
-  lastRequestId: 0,
-  subscribers: {},
-  reminders: {},
-  lastReminderId: 0,
-  lastReportDate: null,
+  return {
+    users: {},
+    requests: {},
+    lastRequestId: 0,
+    subscriptions: {},
+    reminders: {},
+    lastReminderId: 0,
+    lastReportDate: null,
+  };
 };
-}
+
 let data = EMPTY_DATA();
 
-function normalizeSubscriptions(d){
+function normalizeSubscriptions(d) {
   const subs = {};
-  for (const topic of Object.keys(d.subscribers || {})){
-    const list =  d.subscribers && Array.isArray(d.subscribers[topic]) ? d.subscribers[topic] : [];
+  const rawSubs = d.subscriptions || d.subscribers || {};
+  for (const topic of Object.keys(rawSubs)) {
+    const list = rawSubs && Array.isArray(rawSubs[topic]) ? rawSubs[topic] : [];
     subs[topic] = list.slice();
   }
-  if (d.subscribers){
-    const oldIds = Array.isArray(d.subscribers) ? d.subscribers : Object.values(d.subscribers).map((s )=> s.userId);
-    for (const userId of oldIds){
+  if (d.subscribers && !d.subscriptions) {
+    const oldIds = Array.isArray(d.subscribers) ? d.subscribers : Object.values(d.subscribers).map((s) => s.userId);
+    for (const userId of oldIds) {
       if (!subs.report) subs.report = [];
-      if (!subs.report.includes(userId)){
+      if (!subs.report.includes(userId)) {
         subs.report.push(userId);
       }
     }
-      delete d.subscribers;
   }
-  d.subscribers = subs;
+  d.subscriptions = subs;
+  delete d.subscribers;
   return d;
 }
-data = normalizeSubscriptions(EMPTY_DATA()); // це гарантує, що до кожної теми є список. Також переносить старих піпдисників з щоденного звіту у тему /report
+
+data = normalizeSubscriptions(EMPTY_DATA());
 
 // Кидає помилку, якщо файл пошкоджений: її ловить try/catch у main() (bot.js)
 function loadData() {
@@ -70,8 +73,8 @@ function persist(next) {
 
 function copySubscribtion() {
   const copy = {};
-  for (const topic of Object.keys(data .subscribtions)){
-    copy[topic] = data.subscribtions[topic].slice();
+  for (const topic of Object.keys(data.subscriptions)) {
+    copy[topic] = data.subscriptions[topic].slice();
   }
   return copy;
 }
@@ -82,7 +85,7 @@ function makeCopy() {
     ...data,
     users: { ...data.users },
     requests: { ...data.requests },
-    subscribers: { ...data.subscribers },
+    subscriptions: { ...data.subscriptions },
     reminders: { ...data.reminders },
   };
 }
@@ -273,7 +276,7 @@ function deleteReminder(id) {
     return false;
   }
   const copy = makeCopy();
-  delete copy.reminders[id];
+  delete data.reminders[id];
   saveChanges(copy);
   return true;
 }
@@ -300,5 +303,4 @@ function setLastReportDate(dayText) {
   saveChanges(copy);
 }
 
-module.exports = {loadData, saveUser, getUser, addRequest, addManyRequests, getRequest, listRequests, setRequestStatus, deleteRequest,listRequestsLastHours, listRequestsByDay, listPendingOlderThan, addSubscriber, removeSubscriber, isSubscribed, listSubscribers, addReminder, deleteReminder, listReminders, listDueReminders, getLastReportDate, setLastReportDate,
-};
+module.exports = {loadData,saveUser,getUser,addRequest,addManyRequests,getRequest,listRequests,setRequestStatus,deleteRequest,listRequestsLastHours,listRequestsByDay,listPendingOlderThan,addSubscriber,removeSubscriber,isSubscribed,listSubscribers,addReminder,deleteReminder,listReminders,listDueReminders,getLastReportDate,setLastReportDate,};
