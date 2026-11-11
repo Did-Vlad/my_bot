@@ -65,6 +65,25 @@ async function sendDailyReport(telegram, now = new Date()) {
     } catch (error) {
       console.error('Не вдалося надіслати звіт:', error.message);
     }
+    for (const userId of storage.listSubscribers('News')) {
+      const isHr = userId === HR_CHAT_ID;
+      const mine = (r) => isHr || r.telegramId === userId;
+      const text = `Щоденний звіт за ${day}\nБез рішення: ${pending.filter(mine).length}\n\n` +
+        formatPeriodReport('Нові заявки за 24 год', fresh.filter(mine), isHr);
+        try {
+          await telegram.sendMessage(userId, text);
+          sent++;
+        } catch(error){
+          console.error('Не вдалось надіслати звіт:', error.message);
+          if (error.code === 403) {
+            try {
+              storage.removeSubscriber('report', userId);
+            } catch (removeError){
+              console.error('Не вдалось відписати:', removeErrorr.message);
+            }
+          }
+        }
+    }
   }
   return sent;
 }
