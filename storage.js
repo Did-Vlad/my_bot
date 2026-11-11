@@ -1,12 +1,14 @@
 const fs = require('fs');
 const path = require('path');
 const { DATA_FILE } = require('./config');
+const {DATA_FILE, TOPICS} = require('./config')
 
 // users - користувачі (ключ - Telegram ID), requests - заявки (ключ - id заявки)
 // lastRequestId - останній виданий номер (нумерація переживає перезапуск)
 // Лаб. 14: subscribers - підписники на щоденний звіт, reminders - нагадування,
 // lastReminderId - номер останнього нагадування, lastReportDate - дата останнього звіту (ДД.ММ.РРРР)
-const EMPTY_DATA = {
+const EMPTY_DATA = () => {
+  return{
   users: {},
   requests: {},
   lastRequestId: 0,
@@ -15,8 +17,29 @@ const EMPTY_DATA = {
   lastReminderId: 0,
   lastReportDate: null,
 };
+}
+let data = EMPTY_DATA();
 
-let data = { ...EMPTY_DATA };
+function normalizeSubscriptions(d){
+  const subs = {};
+  for (const topic of Object.keys(d.subscribers || {})){
+    const list =  d.subscribers && Array.isArray(d.subscribers[topic]) ? d.subscribers[topic] : [];
+    subs[topic] = list.slice();
+  }
+  if (d.subscribers){
+    const oldIds = Array.isArray(d.subscribers) ? d.subscribers : Object.values(d.subscribers).map((s )=> s.userId);
+    for (const userId of oldIds){
+      if (!subs.report) subs.report = [];
+      if (!subs.report.includes(userId)){
+        subs.report.push(userId);
+      }
+    }
+      delete d.subscribers;
+  }
+  d.subscribers = subs;
+  return d;
+}
+data = normalizeSubscriptions(EMPTY_DATA()); // це гарантує, що до кожної теми є список. Також переносить старих піпдисників з щоденного звіту у тему /report
 
 // Кидає помилку, якщо файл пошкоджений: її ловить try/catch у main() (bot.js)
 function loadData() {
@@ -32,7 +55,7 @@ function loadData() {
 
   try {
     const parsed = JSON.parse(text);
-    data = { ...EMPTY_DATA, ...parsed };
+    data = normalizeSubscriptions({ ...EMPTY_DATA(), ...parsed });
   } catch (error) {
     throw new Error(`Файл ${DATA_FILE} пошкоджений: ${error.message}`);
   }
@@ -44,6 +67,14 @@ function persist(next) {
   const tmp = DATA_FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(next, null, 2), 'utf8');
   fs.renameSync(tmp, DATA_FILE);
+}
+
+function copySubscribtion() {
+  const copy = {};
+  for (const topic of Object.keys(data .subscribtions)){
+    copy[topic] = data.subscribtions[topic].slice();
+  }
+  return copy;
 }
 
 // Зміни робимо над КОПІЄЮ: якщо запис не вдався, у пам'яті нічого не змінилось
@@ -86,7 +117,7 @@ function getUser(telegramId) {
   return data.users[telegramId] || null;
 }
 
-// ---------- ЗАЯВКИ НА ВІДПУСТКУ ----------
+//ЗАЯВКИ НА ВІДПУСТКУ
 function maxRequestId(requests) {
   let max = 0;
   for (const key of Object.keys(requests)) {
@@ -141,7 +172,7 @@ function listRequests() {
   return Object.values(data.requests).sort((a, b) => a.id - b.id);
 }
 
-// ---------- Лаб. 12: вибірки за часом (лише читання з пам'яті) ----------
+// Лаб. 12: вибірки за часом (лише читання з пам'яті) 
 function newestFirst() {
   return listRequests().reverse(); // нові зверху
 }
@@ -190,29 +221,35 @@ function deleteRequest(id) {
   return true;
 }
 
-// ---------- Лаб. 14: підписники, нагадування, дата останнього звіту ----------
-function addSubscriber(userId, chatId) {
-  const copy = makeCopy();
-  copy.subscribers[userId] = { userId, chatId, subscribedAt: new Date().toISOString() };
-  saveChanges(copy);
+//Лаб. 14: підписники, нагадування, дата останнього звіту
+function isSubscribed(topic, userId) {
+  return (data.subscriptions[topic] || []).includes(userId);
 }
 
-function removeSubscriber(userId) {
-  if (!data.subscribers[userId]) {
-    return false;
+// Повертає КОПІЮ списку: розсилка перебирає копію, а видаляє з оригіналу
+function listSubscribers(topic) {
+  return (data.subscriptions[topic] || []).slice();
+}
+
+function addSubscriber(topic, userId) {
+  const copy = makeCopy();
+  if (!copy.subscriptions[topic]) {
+    copy.subscriptions[topic] = [];
   }
-  const copy = makeCopy();
-  delete copy.subscribers[userId];
+  if (!copy.subscriptions[topic].includes(userId)) { // повторна підписка дубліката не створює
+    copy.subscriptions[topic].push(userId);
+  }
   saveChanges(copy);
-  return true;
 }
 
-function isSubscribed(userId) {
-  return Boolean(data.subscribers[userId]);
-}
-
-function listSubscribers() {
-  return Object.values(data.subscribers);
+function removeSubscriber(topic, userId) {
+  const copy = makeCopy();
+  const list = copy.subscriptions[topic] || [];
+  const index = list.indexOf(userId);
+  if (index !== -1) {
+    list.splice(index, 1);
+  }
+  saveChanges(copy);
 }
 
 // dueAt - час спрацювання у форматі ISO
