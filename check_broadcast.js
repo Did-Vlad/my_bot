@@ -40,7 +40,7 @@ const result = await broadcast.broadcast(fakeBot, 'News', 'ALERT!: тестов�
 const elapsed = Date.now() - started;
     
     console.log('Доставлено', result.delivered, '| помилок:', result.failed, '| час (мс):', elapsed);
-    console.log('Отримали:', received);
+    console.log('Результат розсилки:', result);
     console.log('Підписники після розсилки:', storage.listSubscribers('news'));
     console.log('Розсилка тривала не менше 200 мс:', elapsed >= 200);
 for (const userId of [1,2,3,4,5]){
