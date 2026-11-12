@@ -85,7 +85,7 @@ function makeCopy() {
     ...data,
     users: { ...data.users },
     requests: { ...data.requests },
-    subscriptions: { ...data.subscriptions },
+    subscriptions: copySubscribtion(),
     reminders: { ...data.reminders },
   };
 }
@@ -276,7 +276,7 @@ function deleteReminder(id) {
     return false;
   }
   const copy = makeCopy();
-  delete data.reminders[id];
+  delete copy.reminders[id];
   saveChanges(copy);
   return true;
 }
