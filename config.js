@@ -85,4 +85,5 @@ const salary_usd = {
 
 const avg_days_in_month = 30 //Середня кількість днів в місяці
 
-module.exports = { BOT_TOKEN, HR_CHAT_ID, DATA_FILE, IMPORT_FILE, MONTHS_AHEAD, MAX_OFF_PER_ROLE, ROLES, BOT_COMMANDS, TOPICS, ALERT_MIN, ALERT_MAX, ADMIN_ID, BROADCAST_PAUSE_MS};
+module.exports = { BOT_TOKEN, HR_CHAT_ID, DATA_FILE, IMPORT_FILE, MONTHS_AHEAD, MAX_OFF_PER_ROLE, ROLES, BOT_COMMANDS, TOPICS, ALERT_MIN, ALERT_MAX, ADMIN_ID, BROADCAST_PAUSE_MS, MINF_URL,
+  base_currency, https_timeout_ms, rate_cache_ms, salary_usd, avg_days_in_month};
