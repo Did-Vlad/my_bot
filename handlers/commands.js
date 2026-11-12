@@ -567,7 +567,6 @@ module.exports = (bot) => {
   bot.command('subscribe', showSubscribe);
   bot.command('unsubscribe', showUnsubscribe);
   bot.command('subscriptions', showSubscriptions);
-
   bot.command(['register', 'update_profile'], async (ctx) => {
     userStates.set(ctx.from.id, {
       step: 'ask_first_name',
@@ -576,7 +575,25 @@ module.exports = (bot) => {
     });
     await ctx.reply("Реєстрація / оновлення даних. Введи своє ім'я:");
   });
-
+  bot.command('live', (ctx) => {
+    let latest = storage.latestBySensor();
+    let text = '';
+    let shown = 0;
+    for (let name in latest) {
+      if (shown >= 10) {
+        break;
+      }
+      let record = latest[name];
+      text = text + '\n' + name + ': ' + record.value + ' дн. (' + format.formatAgo(record.createdAt) + ')';
+      shown = shown + 1;
+    }
+    if (text === '') {
+      ctx.reply('Показань ще немає. Запусти симулятор: node simulator.js 2');
+      return;
+    }
+    ctx.reply('Останні показання:' + text);
+  });
+  
   bot.command('me', async (ctx) => {
     const user = getUser(ctx.from.id);
     if (user === null) {
