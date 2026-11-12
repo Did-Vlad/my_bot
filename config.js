@@ -69,20 +69,20 @@ const TOPICS = {
   const ADMIN_ID = Number (process.env.ADMIN_ID) || 0; //Адміністратор 
   const BROADCAST_PAUSE_MS = 50; //Пауза між розсилками в 50мс
 
-//Курс НБУ 
+//Курс Minfin 
 
 const MINF_URL = 'https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange';
 const base_currency = 'USD'; //Валюта за замовчуванням
 const https_timeout_ms = 5000; // чекаємо відповідь від Minfin
 const rate_cache_ms = 60*60*1000 //курс змінюється раз на добу, а кеш на годину 
 
-//Орієнтовані місячні зарплати в USD
+// Орієнтовні місячні зарплати в USD (ключі = значення з ROLES)
 const salary_usd = {
- 'Developer':3000,
- 'QA Engineer':2000,
- 'PM':3500,
- 'Devops':4500,
- 'Hr-manager':1800,
+  'Розробник': 3000,
+  'Тестувальник': 2000,
+  'PM': 3500,
+  'DevOps': 4500,
+  'HR-Менеджер': 1800,
 };
 
 const avg_days_in_month = 30 //Середня кількість днів в місяці
