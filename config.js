@@ -64,8 +64,25 @@ const TOPICS = {
   
   const ALERT_MIN = 1;
   const ALERT_MAX = 20; //Аномалія, якщо відпустка 1 <= && => 20 днів
-   
   const ADMIN_ID = Number (process.env.ADMIN_ID) || 0; //Адміністратор 
   const BROADCAST_PAUSE_MS = 50; //Пауза між розсилками в 50мс
-module.exports = {
-  BOT_TOKEN, HR_CHAT_ID, DATA_FILE, IMPORT_FILE, MONTHS_AHEAD, MAX_OFF_PER_ROLE, ROLES, BOT_COMMANDS, TOPICS, ALERT_MIN, ALERT_MAX, ADMIN_ID, BROADCAST_PAUSE_MS};
+
+//Курс НБУ 
+
+const MINF_URL = 'https://minfin.com.ua/ua/currency/converter/usd-uah/';
+const base_currency = 'USD'; //Валюта за замовчуванням
+const https_timeout_ms = 5000; // чекаємо відповідь від Minfin
+const rate_cache_ms = 60*60*1000 //курс змінюється раз на добу, а кеш на годину 
+
+//Орієнтовані місячні зарплати в USD
+const salary_usd = {
+ 'Developer':3000,
+ 'QA Engineer':2000,
+ 'PM':3500,
+ 'Devops':4500,
+ 'Hr-manager':1800,
+};
+
+const avg_days_in_month = 30 //Середня кількість днів в місяці
+
+module.exports = { BOT_TOKEN, HR_CHAT_ID, DATA_FILE, IMPORT_FILE, MONTHS_AHEAD, MAX_OFF_PER_ROLE, ROLES, BOT_COMMANDS, TOPICS, ALERT_MIN, ALERT_MAX, ADMIN_ID, BROADCAST_PAUSE_MS};
