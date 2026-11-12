@@ -46,7 +46,7 @@ if (storage.getUser(FIRST_TEST_ID)) {
   console.log('Додано тестових співробітників: 4, заявок: 6.');
 }
 
-// ---- Лаб. 12: заявки різного віку для твого акаунта (якщо вказано ID) ----
+//  заявки різного віку
 if (userId) {
   storage.addManyRequests(userId, [
     { reason: 'Тест 72 год', startDate: '2028-01-10', endDate: '2028-01-12', createdAt: hoursAgo(72) },

@@ -1,6 +1,6 @@
 const { BUTTONS, mainMenu, decisionButtons, deleteButton, confirmDeleteButtons } = require('../keyboards');
 const config = require('../config');
-const { BOT_COMMANDS, HR_CHAT_ID, IMPORT_FILE, VACATION_DAYS_PER_YEAR, ROLES } = config;
+const { BOT_COMMANDS, HR_CHAT_ID, IMPORT_FILE, ROLES, BASE_CURRENCY } = config;
 const { startCalendar } = require('./calendar');
 const broadcaster = require('../broadcast');
 const alerts = require('../alerts');
@@ -14,10 +14,12 @@ const { parseNumber, parseJson, isInRange, parseHours, parseCount, isValidDate }
 const { evaluateReview } = require('../utils/review');
 const csv = require('../utils/csv');
 const { filterAvailable } = require('../utils/availability');
-const { vacationSummary, topValues, requestDays } = require('../utils/stats');
+const { topValues, requestDays } = require('../utils/stats');
+const { rateFor } = require('../utils/nbu');   // курс Minfin
+const { calcPay } = require('../utils/pay');   // відпускні
 const {
   SAVE_FAILED_TEXT, formatPeriod, formatHrMessage, formatImportReport, sortErrors,
-  formatPeriodReport, formatStatsReport,
+  formatPeriodReport, formatStatsReport, formatRate, formatPay,
 } = require('../utils/format');
 
 const MAX_IMPORT = 20; // скільки заявок можна імпортувати за раз
@@ -79,7 +81,7 @@ async function showHelp(ctx) {
   await ctx.reply(HELP_TEXT);
 }
 
-// ---------- ЛАБ. 11: команда /import ----------
+// ---------- Лаб. 11: команда /import ----------
 async function importRequests(ctx) {
   const user = getUser(ctx.from.id);
   if (!user) {
@@ -322,7 +324,62 @@ async function showTop(ctx) {
   await ctx.reply(`Найдовші відпустки (топ ${items.length}):\n` + lines.join('\n'));
 }
 
-// ---------- Лаб. 14: /daily, /remind, /reminders ----------
+// курс Minfin і відпускні
+// /rate: курс НБУ. Без аргументу - BASE_CURRENCY
+async function showRate(ctx) {
+  const arg = ctx.message.text.split(' ')[1];
+  const code = arg === undefined ? BASE_CURRENCY : arg;
+  if (!/^[A-Za-z]{3}$/.test(code)) {
+    await ctx.reply('Формат: /rate <код валюти з 3 літер>, наприклад /rate USD або /rate EUR');
+    return;
+  }
+
+  let rate;
+  try {
+    rate = await rateFor(code);
+  } catch (error) {
+    console.error('rate:', error.message);
+    await ctx.reply('Не вдалося отримати курс Minfin. Спробуй пізніше.');
+    return;
+  }
+  if (rate === null) {
+    await ctx.reply('Minfin не знає валюти «' + code.toUpperCase() + '».');
+    return;
+  }
+  await ctx.reply(formatRate(rate));
+}
+
+// /pay <номер заявки>: орієнтовні відпускні. Співробітник бачить свої заявки, HR - будь-які
+async function showPay(ctx) {
+  const id = Number(ctx.message.text.split(' ')[1]);
+  if (!Number.isInteger(id) || id < 1) {
+    await ctx.reply('Формат: /pay <номер заявки>, наприклад /pay 17');
+    return;
+  }
+
+  const request = getRequest(id);
+  if (!request || (request.telegramId !== ctx.from.id && ctx.from.id !== HR_CHAT_ID)) {
+    await ctx.reply('Заявку №' + id + ' не знайдено.');
+    return;
+  }
+
+  const pay = calcPay(request);
+  if (pay === null) {
+    await ctx.reply('Для ролі «' + request.role + '» не задано зарплату (SALARY_USD у config.js).');
+    return;
+  }
+
+  // Мережа потрібна лише для гривень: без неї суму в доларах усе одно покажемо
+  let rate = null;
+  try {
+    rate = await rateFor('USD');
+  } catch (error) {
+    console.error('pay (курс):', error.message);
+  }
+  await ctx.reply(formatPay(request, pay, rate));
+}
+
+// /daily, /remind, /reminders
 const MAX_REMIND_MINUTES = 7 * 24 * 60; // не далі ніж на тиждень
 const MAX_REMIND_TEXT = 200;
 
@@ -389,7 +446,7 @@ async function showReminders(ctx) {
   await ctx.reply('Твої нагадування:\n' + lines.join('\n'));
 }
 
-// ---------- Лаб. 15: теми підписок, /id, /broadcast ----------
+// ---------- Лаб. 15: id, підписки, /broadcast ----------
 // Тема з тексту команди: друге слово, без пробілів і з малих літер.
 // Увага: toLowerCase() викликається З ДУЖКАМИ, інакше це функція, а не текст.
 function readTopic(ctx) {
@@ -483,7 +540,6 @@ module.exports = (bot) => {
   registerCancel(bot);
   registerBroadcast(bot);
 
-
   bot.start(async (ctx) => {
     await ctx.reply('Вітаю! Це бот обліку IT-компанії. Обери дію:', mainMenu);
   });
@@ -502,6 +558,8 @@ module.exports = (bot) => {
   bot.command('pending', showPending);
   bot.command('report', showReport);
   bot.command('top', showTop);
+  bot.command('rate', showRate);   // Лаб. 14
+  bot.command('pay', showPay);     // Лаб. 14
   bot.command('daily', showDaily);
   bot.command('remind', showRemind);
   bot.command('reminders', showReminders);
@@ -569,4 +627,9 @@ module.exports = (bot) => {
     }
     await ctx.reply(`Отримав: ${JSON.stringify(data)}`);
   });
+};
+module.exports = {
+  BOT_TOKEN, HR_CHAT_ID, DATA_FILE, IMPORT_FILE, MONTHS_AHEAD, MAX_OFF_PER_ROLE,
+  ROLES, BOT_COMMANDS, TOPICS, ALERT_MIN, ALERT_MAX, ADMIN_ID, BROADCAST_PAUSE_MS,
+  MINF_URL, base_currency, https_timeout_ms, rate_cache_ms, salary_usd, avg_days_in_month,
 };
