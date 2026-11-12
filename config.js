@@ -64,7 +64,7 @@ const TOPICS ={
   const ALERT_MIN = 1;
   const ALERT_MAX = 20; //Аномалія, якщо відпустка 1 <= && => 20 днів
    
-  const ADMIN_ID = Number(process.env.ADMIN_CHAT_ID) || 0; //Адміністратор 
+  const ADMIN_ID = Number (process.env.ADMIN_ID) || 0; //Адміністратор 
   const BROADCAST_PAUSE_MS = 50; //Пауза між розсилками в 50мс
 module.exports = {
   BOT_TOKEN, HR_CHAT_ID, DATA_FILE, IMPORT_FILE, MONTHS_AHEAD, MAX_OFF_PER_ROLE, ROLES, BOT_COMMANDS, TOPICS, ALERT_MIN, ALERT_MAX, ADMIN_ID, BROADCAST_PAUSE_MS};
