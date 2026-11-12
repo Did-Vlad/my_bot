@@ -1,6 +1,6 @@
 const { BUTTONS, mainMenu, decisionButtons, deleteButton, confirmDeleteButtons } = require('../keyboards');
 const config = require('../config');
-const { BOT_COMMANDS, HR_CHAT_ID, IMPORT_FILE, ROLES, BASE_CURRENCY } = config;
+const { BOT_COMMANDS, HR_CHAT_ID, IMPORT_FILE, ROLES, base_currency } = config;
 const { startCalendar } = require('./calendar');
 const broadcaster = require('../broadcast');
 const alerts = require('../alerts');
@@ -15,8 +15,8 @@ const { evaluateReview } = require('../utils/review');
 const csv = require('../utils/csv');
 const { filterAvailable } = require('../utils/availability');
 const { topValues, requestDays } = require('../utils/stats');
-const { rateFor } = require('../utils/minfin');   // курс Minfin
-const { calcPay } = require('../utils/pay');   // відпускні
+const { rateFor } = require('../utils/minfin');   // Лаб. 16: курс валют
+const { calcPay } = require('../utils/pay');      // Лаб. 16: відпускні
 const {
   SAVE_FAILED_TEXT, formatPeriod, formatHrMessage, formatImportReport, sortErrors,
   formatPeriodReport, formatStatsReport, formatRate, formatPay,
@@ -324,11 +324,11 @@ async function showTop(ctx) {
   await ctx.reply(`Найдовші відпустки (топ ${items.length}):\n` + lines.join('\n'));
 }
 
-// курс Minfin і відпускні
-// /rate: курс НБУ. Без аргументу - BASE_CURRENCY
+// ---------- Лаб. 16: курс валют і відпускні ----------
+// /rate [валюта]. Без аргументу - base_currency
 async function showRate(ctx) {
   const arg = ctx.message.text.split(' ')[1];
-  const code = arg === undefined ? BASE_CURRENCY : arg;
+  const code = arg === undefined ? base_currency : arg;
   if (!/^[A-Za-z]{3}$/.test(code)) {
     await ctx.reply('Формат: /rate <код валюти з 3 літер>, наприклад /rate USD або /rate EUR');
     return;
@@ -365,7 +365,7 @@ async function showPay(ctx) {
 
   const pay = calcPay(request);
   if (pay === null) {
-    await ctx.reply('Для ролі «' + request.role + '» не задано зарплату (SALARY_USD у config.js).');
+    await ctx.reply('Для ролі «' + request.role + '» не задано зарплату (salary_usd у config.js).');
     return;
   }
 
@@ -379,7 +379,7 @@ async function showPay(ctx) {
   await ctx.reply(formatPay(request, pay, rate));
 }
 
-// /daily, /remind, /reminders
+// ---------- Лаб. 15: /daily, /remind, /reminders ----------
 const MAX_REMIND_MINUTES = 7 * 24 * 60; // не далі ніж на тиждень
 const MAX_REMIND_TEXT = 200;
 
@@ -558,8 +558,8 @@ module.exports = (bot) => {
   bot.command('pending', showPending);
   bot.command('report', showReport);
   bot.command('top', showTop);
-  bot.command('rate', showRate);   // Лаб. 14
-  bot.command('pay', showPay);     // Лаб. 14
+  bot.command('rate', showRate);   // Лаб. 16
+  bot.command('pay', showPay);     // Лаб. 16
   bot.command('daily', showDaily);
   bot.command('remind', showRemind);
   bot.command('reminders', showReminders);
@@ -627,9 +627,4 @@ module.exports = (bot) => {
     }
     await ctx.reply(`Отримав: ${JSON.stringify(data)}`);
   });
-};
-module.exports = {
-  BOT_TOKEN, HR_CHAT_ID, DATA_FILE, IMPORT_FILE, MONTHS_AHEAD, MAX_OFF_PER_ROLE,
-  ROLES, BOT_COMMANDS, TOPICS, ALERT_MIN, ALERT_MAX, ADMIN_ID, BROADCAST_PAUSE_MS,
-  MINF_URL, base_currency, https_timeout_ms, rate_cache_ms, salary_usd, avg_days_in_month,
 };
