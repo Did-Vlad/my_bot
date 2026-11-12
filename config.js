@@ -29,6 +29,8 @@ const ROLES = ['Розробник', 'Тестувальник', 'PM', 'DevOps',
 // Меню команд Telegram (кнопка "/" біля поля вводу) і текст /help беруться звідси
 const BOT_COMMANDS = [
   { command: 'start', description: 'Запуск бота' },
+  { command: 'rate', description: 'Курс валют:/rate USD' },
+  { command: 'pay', description: 'Орієнтовані відпускні за заявкою /pay' },
   { command: 'report', description: 'Звіт по відпустках: /report, /report DevOps, /report Діденко Владислав' },
   { command: 'top', description: 'Найдовші відпустки: /top 3' },
   { command: 'register', description: "Реєстрація: ім'я, прізвище, роль" },
@@ -55,8 +57,6 @@ const BOT_COMMANDS = [
   { command: 'subscriptions', description: ' Мої підписки' },
   { command: 'broadcast', description: 'Розсилка новин(лише адмінистратори!)' },
   { command: 'help', description: 'Список команд' },
-  { command: 'rate', description: 'Курс валют:/rate USD' },
-  { command: 'pay', description: 'Орієнтовані відпускні за заявкою /pay' },
 ];
 const TOPICS = {
   report: 'щоденний звіт по відпустках',
@@ -71,7 +71,7 @@ const TOPICS = {
 
 //Курс НБУ 
 
-const MINF_URL = 'https://minfin.com.ua/ua/currency/converter/usd-uah/';
+const MINF_URL = 'https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange';
 const base_currency = 'USD'; //Валюта за замовчуванням
 const https_timeout_ms = 5000; // чекаємо відповідь від Minfin
 const rate_cache_ms = 60*60*1000 //курс змінюється раз на добу, а кеш на годину 
