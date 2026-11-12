@@ -33,6 +33,7 @@ const BOT_COMMANDS = [
   { command: 'pay', description: 'Орієнтовані відпускні за заявкою /pay' },
   { command: 'report', description: 'Звіт по відпустках: /report, /report DevOps, /report Діденко Владислав' },
   { command: 'top', description: 'Найдовші відпустки: /top 3' },
+  { command: 'live', description: 'Останні показання датчиків' },
   { command: 'register', description: "Реєстрація: ім'я, прізвище, роль" },
   { command: 'me', description: 'Хто я: мої дані з файлу' },
   { command: 'vacation', description: 'Подати заявку на відпустку' },
@@ -84,8 +85,12 @@ const salary_usd = {
   'DevOps': 4500,
   'HR-Менеджер': 1800,
 };
-
+ // Приймання показань від датчиків (симулятора) по HTTP
+let INGEST_KEY = process.env.INGEST_KEY;                      // спільний «пароль» (файл .env)
+let INGEST_PORT = Number(process.env.INGEST_PORT) || 3000;    // порт HTTP-сервера бота
+let INGEST_HOST = '127.0.0.1';                                // слухаємо лише цей комп'ютер
+let INGEST_URL = 'http://' + INGEST_HOST + ':' + INGEST_PORT + '/readings';
 const avg_days_in_month = 30 //Середня кількість днів в місяці
 
 module.exports = { BOT_TOKEN, HR_CHAT_ID, DATA_FILE, IMPORT_FILE, MONTHS_AHEAD, MAX_OFF_PER_ROLE, ROLES, BOT_COMMANDS, TOPICS, ALERT_MIN, ALERT_MAX, ADMIN_ID, BROADCAST_PAUSE_MS, MINF_URL,
-  base_currency, https_timeout_ms, rate_cache_ms, salary_usd, avg_days_in_month};
+  base_currency, https_timeout_ms, rate_cache_ms, salary_usd, avg_days_in_month, INGEST_KEY, INGEST_PORT, INGEST_HOST, INGEST_URL};

@@ -307,4 +307,4 @@ function latestBySensor() {
   }
   return latest;
 }
-module.exports = {loadData,saveUser,getUser,addRequest,addManyRequests,getRequest,listRequests,setRequestStatus,deleteRequest,listRequestsLastHours,listRequestsByDay,listPendingOlderThan,addSubscriber,removeSubscriber,isSubscribed,listSubscribers,addReminder,deleteReminder,listReminders,listDueReminders,getLastReportDate,setLastReportDate,};
+module.exports = {loadData,latestBySensor,saveUser,getUser,addRequest,addManyRequests,getRequest,listRequests,setRequestStatus,deleteRequest,listRequestsLastHours,listRequestsByDay,listPendingOlderThan,addSubscriber,removeSubscriber,isSubscribed,listSubscribers,addReminder,deleteReminder,listReminders,listDueReminders,getLastReportDate,setLastReportDate,};
