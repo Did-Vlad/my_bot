@@ -300,5 +300,11 @@ function setLastReportDate(dayText) {
   copy.lastReportDate = dayText;
   saveChanges(copy);
 }
-
+function latestBySensor() {
+  let latest = {};
+  for (let record of data.readings) {
+    latest[record.sensor] = record;
+  }
+  return latest;
+}
 module.exports = {loadData,saveUser,getUser,addRequest,addManyRequests,getRequest,listRequests,setRequestStatus,deleteRequest,listRequestsLastHours,listRequestsByDay,listPendingOlderThan,addSubscriber,removeSubscriber,isSubscribed,listSubscribers,addReminder,deleteReminder,listReminders,listDueReminders,getLastReportDate,setLastReportDate,};
