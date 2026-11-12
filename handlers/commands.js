@@ -350,7 +350,7 @@ async function showId(ctx) {
 }
 
 async function showSubscribe(ctx) {
-  const topic = ctx.message.text.split(' ')[1];
+  const topic = (ctx.message.text.split(' ')[1] || '').toLowerCase;
   if (!isTopic(topic)) {
     await ctx.reply('Формат: /subscribe <тема>. Теми:' + topicsText());
     return;
