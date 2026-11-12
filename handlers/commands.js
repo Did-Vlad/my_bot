@@ -15,7 +15,7 @@ const { evaluateReview } = require('../utils/review');
 const csv = require('../utils/csv');
 const { filterAvailable } = require('../utils/availability');
 const { topValues, requestDays } = require('../utils/stats');
-const { rateFor } = require('../utils/nbu');   // курс Minfin
+const { rateFor } = require('../utils/minfin');   // курс Minfin
 const { calcPay } = require('../utils/pay');   // відпускні
 const {
   SAVE_FAILED_TEXT, formatPeriod, formatHrMessage, formatImportReport, sortErrors,
