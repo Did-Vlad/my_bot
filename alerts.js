@@ -25,4 +25,14 @@ function checkRequest(bot, request) {
     });
 }
 
-module.exports = { checkRequest, broadcaster };
+// Функція для перевірки показань датчиків (запобігає помилці checkReading is not a function)
+function checkReading(bot, reading) {
+    if (reading.value < config.ALERT_MIN || reading.value > config.ALERT_MAX) {
+        let text = `ALERT! Аномальне показання датчика (${reading.sensor}): ${reading.value} (Норма: ${config.ALERT_MIN}–${config.ALERT_MAX})`;
+        broadcaster.broadcast(bot, 'alert', text).catch(function (error) {
+            console.error('Сповіщення про аномалію датчика:', error.message);
+        });
+    }
+}
+
+module.exports = { checkRequest, checkReading, broadcaster };
