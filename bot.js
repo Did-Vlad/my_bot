@@ -6,6 +6,7 @@ const registerCalendar = require('./handlers/calendar');
 const registerDialog = require('./handlers/dialog');
 const { loadData } = require('./storage');
 const { startScheduler } = require('./scheduler');
+let ingest = require('./ingest')
 
 if (!BOT_TOKEN) {
   console.error('BOT_TOKEN не задано. Перевір файл .env');
@@ -46,6 +47,7 @@ async function main() {
     loadData();
     await bot.telegram.setMyCommands(BOT_COMMANDS); // меню "/" у Telegram
     schedulerTimer = startScheduler(bot);           // Лаб. 14: до launch(), бо launch може не завершитись
+    ingest.start(bot);
     await bot.launch(() => console.log('Бот запущено'));
   } catch (error) {
     console.error('Не вдалося запустити бота:', error);
