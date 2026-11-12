@@ -59,11 +59,6 @@ function formatPeriodReport(title, items, withName = false) {
   return text;
 }
 
-module.exports = {
-  SAVE_FAILED_TEXT, formatPeriod, formatHrMessage, formatImportReport, sortErrors,
-  formatAgo, formatRequestLine, formatPeriodReport,
-};
-
 // Лаб. 13: звіт зі статистикою тривалості відпусток: усього і по ролях
 function formatStatsReport(title, requests) {
   const total = calcStats(requests);
@@ -82,7 +77,7 @@ function formatStatsReport(title, requests) {
   return text;
 }
 
-//звіт про імпорт, не більше 5 помилок
+// Лаб. 11: звіт про імпорт, не більше 5 помилок
 function formatImportReport(addedCount, errors) {
   let text = `Імпортовано записів: ${addedCount}`;
   if (errors.length > 0) {
@@ -107,4 +102,35 @@ function sortErrors(errors) {
   return [...errors].sort((a, b) => lineOf(a) - lineOf(b));
 }
 
-module.exports = {SAVE_FAILED_TEXT, formatPeriod, formatHrMessage, formatImportReport, sortErrors, formatAgo, formatRequestLine, formatPeriodReport, formatStatsReport,};
+// ---------- Лаб. 16: курс валют і відпускні ----------
+// Курс однієї валюти: "Долар США (USD): 41.2345 грн"
+function formatRate(r) {
+  let text = r.name + ' (' + r.code + '): ' + r.rate.toFixed(4) + ' грн\nКурс на ' + r.date;
+  if (r.stale) {
+    text = text + "\nУвага: немає зв'язку, показано збережений курс, він може бути неактуальним.";
+  }
+  return text;
+}
+
+// Відпускні за заявкою: у USD завжди, у гривнях лише якщо є курс
+function formatPay(request, pay, rate) {
+  let text =
+    'Заявка №' + request.id + ': ' + formatPeriod(request) + ' (' + pay.days + ' дн)\n' +
+    'Роль: ' + request.role + ', зарплата ' + pay.salaryUsd + ' USD/міс (≈ ' + pay.dailyUsd.toFixed(2) + ' USD/день)\n' +
+    'Відпускні: ≈ ' + pay.totalUsd.toFixed(2) + ' USD';
+  if (rate === null) {
+    text = text + '\nКурс недоступний, суму в гривнях не розраховано.';
+  } else {
+    text = text + '\n≈ ' + (pay.totalUsd * rate.rate).toFixed(2) + ' грн (курс ' + rate.rate + ' на ' + rate.date + ')';
+    if (rate.stale) {
+      text = text + '\nУвага: курс може бути неактуальним.';
+    }
+  }
+  return text;
+}
+
+module.exports = {
+  SAVE_FAILED_TEXT, formatPeriod, formatHrMessage, formatImportReport, sortErrors,
+  formatAgo, formatRequestLine, formatPeriodReport, formatStatsReport,
+  formatRate, formatPay,
+};

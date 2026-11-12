@@ -1,12 +1,12 @@
-// Курс валют НБУ (відкритий API, ключ не потрібен). Потрібен Node.js 18+ (глобальний fetch).
+// Курс валют (відкритий API НБУ, ключ не потрібен). Потрібен Node.js 18+ (глобальний fetch).
 const { MINF_URL, https_timeout_ms, rate_cache_ms } = require('../config');
 
-// Кеш курсів: код валюти
+// Кеш курсів: код валюти -> { code, name, rate, date, savedAt }
 const cache = new Map();
 
-// тайм-аут, щоб бот не чекав вічно;
-// власна перевірка response.ok (404 і 500 для fetch не є помилкою);
-// await перед response.json().
+// 1) тайм-аут, щоб бот не чекав вічно;
+// 2) власна перевірка response.ok (404 і 500 для fetch не є помилкою);
+// 3) await перед response.json().
 async function getJson(url) {
   const response = await fetch(url, { signal: AbortSignal.timeout(https_timeout_ms) });
   if (!response.ok) {
@@ -16,13 +16,12 @@ async function getJson(url) {
 }
 
 // Курс однієї валюти до гривні.
-//  - повертає null, якщо Minfin такої валюти не знає
+//  - повертає null, якщо такої валюти немає
 //  - кидає помилку, якщо немає мережі або відповідь дивна і в кеші нічого немає
 async function rateFor(code) {
   const key = String(code).toUpperCase();
 
-  // свіжий кеш (до rate_cahce_ms)
-
+  // свіжий кеш (до rate_cache_ms)
   const cached = cache.get(key);
   if (cached && Date.now() - cached.savedAt < rate_cache_ms) {
     return { code: cached.code, name: cached.name, rate: cached.rate, date: cached.date, stale: false };
