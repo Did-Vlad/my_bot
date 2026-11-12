@@ -4,8 +4,11 @@ const { DATA_FILE, TOPICS } = require('./config');
 
 // users - користувачі (ключ - Telegram ID), requests - заявки (ключ - id заявки)
 // lastRequestId - останній виданий номер (нумерація переживає перезапуск)
-// Лаб. 14: subscriptions - підписники на теми, reminders - нагадування,
+// subscriptions - підписники на теми, reminders - нагадування,
 // lastReminderId - номер останнього нагадування, lastReportDate - дата останнього звіту (ДД.ММ.РРРР)
+// readings - показання датчиків (симулятора), lastReadingId - останній виданий номер показання
+const MAX_READINGS = 1000; // скільки останніх показань тримаємо у файлі (щоб data.json не розростався)
+
 const EMPTY_DATA = () => {
   return {
     users: {},
@@ -15,6 +18,8 @@ const EMPTY_DATA = () => {
     reminders: {},
     lastReminderId: 0,
     lastReportDate: null,
+    readings: [],
+    lastReadingId: 0,
   };
 };
 
@@ -29,13 +34,17 @@ function normalizeSubscriptions(d) {
   if (d.subscribers) {
     const oldIds = Array.isArray(d.subscribers) ? d.subscribers : Object.values(d.subscribers).map((s) => s.userId);
     for (const userId of oldIds) {
-      if (subs.report && subs.report.includes(userId)){
+      // старий формат: усіх колишніх підписників переносимо в тему report (без дублікатів)
+      if (subs.report && !subs.report.includes(userId)) {
         subs.report.push(userId);
       }
-      }
     }
+  }
   d.subscriptions = subs;
   delete d.subscribers;
+  if (!Array.isArray(d.readings)) {
+    d.readings = [];
+  }
   return d;
 }
 
@@ -85,6 +94,7 @@ function makeCopy() {
     requests: { ...data.requests },
     subscriptions: copySubscribtion(),
     reminders: { ...data.reminders },
+    readings: data.readings.slice(),
   };
 }
 
@@ -172,7 +182,7 @@ function listRequests() {
   return Object.values(data.requests).sort((a, b) => a.id - b.id);
 }
 
-// Лаб. 12: вибірки за часом (лише читання з пам'яті) 
+// Лаб. 12: вибірки за часом (лише читання з пам'яті)
 function newestFirst() {
   return listRequests().reverse(); // нові зверху
 }
@@ -300,11 +310,41 @@ function setLastReportDate(dayText) {
   copy.lastReportDate = dayText;
   saveChanges(copy);
 }
+
+// показання датчиків (симулятора)
+// userId - хто надіслав (0 - зовнішнє джерело), sensor - назва датчика (у нас: роль),
+// value - значення (у нас: днів відпустки). Кидає помилку, якщо запис не вдався.
+function addReading(userId, sensor, value) {
+  const copy = makeCopy();
+  copy.lastReadingId += 1;
+  const record = {
+    id: copy.lastReadingId,
+    userId,
+    sensor,
+    value,
+    createdAt: new Date().toISOString(),
+  };
+  copy.readings.push(record);
+  if (copy.readings.length > MAX_READINGS) {
+    copy.readings = copy.readings.slice(copy.readings.length - MAX_READINGS); // старіші відкидаємо
+  }
+  saveChanges(copy);
+  return record;
+}
+
+// Усі показання, нові зверху
+function listReadings() {
+  return data.readings.slice().reverse();
+}
+
+// Останнє показання кожного датчика: { 'DevOps': запис, ... }. Пізніший запис замінює ранній.
 function latestBySensor() {
-  let latest = {};
-  for (let record of data.readings) {
+  const latest = {};
+  for (const record of data.readings) {
     latest[record.sensor] = record;
   }
   return latest;
 }
-module.exports = {loadData,latestBySensor,saveUser,getUser,addRequest,addManyRequests,getRequest,listRequests,setRequestStatus,deleteRequest,listRequestsLastHours,listRequestsByDay,listPendingOlderThan,addSubscriber,removeSubscriber,isSubscribed,listSubscribers,addReminder,deleteReminder,listReminders,listDueReminders,getLastReportDate,setLastReportDate,};
+
+module.exports = { loadData, saveUser, getUser, addRequest, addManyRequests, getRequest, listRequests, setRequestStatus, deleteRequest, listRequestsLastHours, listRequestsByDay, listPendingOlderThan, 
+  addSubscriber, removeSubscriber, isSubscribed, listSubscribers, addReminder, deleteReminder, listReminders, listDueReminders, getLastReportDate, setLastReportDate, addReading, listReadings, latestBySensor };
