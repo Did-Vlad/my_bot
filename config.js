@@ -55,6 +55,8 @@ const BOT_COMMANDS = [
   { command: 'subscriptions', description: ' Мої підписки' },
   { command: 'broadcast', description: 'Розсилка новин(лише адмінистратори!)' },
   { command: 'help', description: 'Список команд' },
+  { command: 'rate', description: 'Курс валют:/rate USD' },
+  { command: 'pay', description: 'Орієнтовані відпускні за заявкою /pay' },
 ];
 const TOPICS = {
   report: 'щоденний звіт по відпустках',
