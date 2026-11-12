@@ -22,20 +22,18 @@ let data = EMPTY_DATA();
 
 function normalizeSubscriptions(d) {
   const subs = {};
-  const rawSubs = d.subscriptions || d.subscribers || {};
-  for (const topic of Object.keys(rawSubs)) {
-    const list = rawSubs && Array.isArray(rawSubs[topic]) ? rawSubs[topic] : [];
+  for (const topic of Object.keys(TOPICS)) {
+    const list = d.subscriptions && Array.isArray(d.subscriptions[topic]) ? d.subscriptions[topic] : [];
     subs[topic] = list.slice();
   }
-  if (d.subscribers && !d.subscriptions) {
+  if (d.subscribers) {
     const oldIds = Array.isArray(d.subscribers) ? d.subscribers : Object.values(d.subscribers).map((s) => s.userId);
     for (const userId of oldIds) {
-      if (!subs.report) subs.report = [];
-      if (!subs.report.includes(userId)) {
+      if (subs.report && subs.report.includes(userId)){
         subs.report.push(userId);
       }
+      }
     }
-  }
   d.subscriptions = subs;
   delete d.subscribers;
   return d;
