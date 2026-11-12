@@ -21,6 +21,12 @@ let fakeBot = {
     },
   },
 };
+// Час показань: від хвилини тому, по секунді на показання
+let counter = 0;
+function nextTime() {
+  counter = counter + 1;
+  return new Date(Date.now() - 60 * 1000 + counter * 1000).toISOString();
+}
 async function post(url, key, body) {
   let response = await fetch(url, {
     method: 'POST',
@@ -35,15 +41,15 @@ async function main() {
     server.on('listening', resolve);
   });
   let url = 'http://127.0.0.1:' + server.address().port + '/readings';
-  console.log('1) правильний запит:   ', await post(url, 'check-key', '{"sensor":"Розробник","value":10}'));
-  console.log('2) неправильний ключ:  ', await post(url, 'wrong', '{"sensor":"Розробник","value":10}'));
+  console.log('1) правильний запит:   ', await post(url, 'check-key', '{"sensor":"Розробник","value":10,"time":"' + nextTime() + '"}'));
+  console.log('2) неправильний ключ:  ', await post(url, 'wrong', '{"sensor":"Розробник","value":10,"time":"' + nextTime() + '"}'));
   console.log('3) зламаний JSON:      ', await post(url, 'check-key', '{sensor:'));
-  console.log('4) значення — текст:   ', await post(url, 'check-key', '{"sensor":"Розробник","value":"10"}'));
+  console.log('4) значення — текст:   ', await post(url, 'check-key', '{"sensor":"Розробник","value":"10","time":"' + nextTime() + '"}'));
   let random = signal.makeRandom(15);
   for (let step = 0; step < 6; step++) {
     for (let sensor of signal.SENSORS) {
       let value = signal.generateValue(sensor, step, random);
-      await post(url, 'check-key', JSON.stringify({ sensor: sensor.name, value: value }));
+      await post(url, 'check-key', JSON.stringify({ sensor: sensor.name, value: value, time: nextTime() }));
     }
   }
   await new Promise(function (resolve) {

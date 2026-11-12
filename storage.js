@@ -345,6 +345,28 @@ function latestBySensor() {
   }
   return latest;
 }
+// показання з часом ВИМІРЮВАННЯ (time — рядок у форматі toISOString()).
+// Вставляє запис на правильне місце за часом. Повертає null, якщо така пара «датчик + час» уже є (дублікат).
+function addDeviceReading(sensor, value, time) {
+  const copy = makeCopy();
+  let index = copy.readings.length;
+  while (index > 0 && copy.readings[index - 1].createdAt > time) {
+    index = index - 1;
+  }
+  for (let i = index - 1; i >= 0 && copy.readings[i].createdAt === time; i--) {
+    if (copy.readings[i].sensor === sensor) {
+      return null;
+    }
+  }
+  copy.lastReadingId = copy.lastReadingId + 1;
+  const record = { id: copy.lastReadingId, userId: 0, sensor, value, createdAt: time };
+  copy.readings.splice(index, 0, record);
+  if (copy.readings.length > MAX_READINGS) {
+    copy.readings = copy.readings.slice(copy.readings.length - MAX_READINGS); // старіші відкидаємо
+  }
+  saveChanges(copy);
+  return record;
+}
 
-module.exports = { loadData, saveUser, getUser, addRequest, addManyRequests, getRequest, listRequests, setRequestStatus, deleteRequest, listRequestsLastHours, listRequestsByDay, listPendingOlderThan, 
+module.exports = {  addDeviceReading, loadData, saveUser, getUser, addRequest, addManyRequests, getRequest, listRequests, setRequestStatus, deleteRequest, listRequestsLastHours, listRequestsByDay, listPendingOlderThan, 
   addSubscriber, removeSubscriber, isSubscribed, listSubscribers, addReminder, deleteReminder, listReminders, listDueReminders, getLastReportDate, setLastReportDate, addReading, listReadings, latestBySensor };

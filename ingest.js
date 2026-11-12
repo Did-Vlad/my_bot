@@ -2,7 +2,9 @@ let http = require('http');
 let config = require('./config');
 let storage = require('./storage');
 let alerts = require('./alerts');
-
+let MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // показання старіше за 7 діб не приймаємо
+let MAX_FUTURE_MS = 5 * 60 * 1000;  // допускаємо «з майбутнього» лише до 5 хвилин
+let ALERT_RECENT_MS = 10 * 60 * 1000; // сповіщення про аномалію — лише для свіжих показань
 let MAX_BODY = 10 * 1024;   // не більше 10 КБ
 
 function sendJson(res, status, object) {
@@ -31,6 +33,19 @@ function readBody(req) {
     req.on('error', reject);
   });
 }
+
+// Час має бути РІВНО у форматі toISOString(): тоді всі прийняті часи мають один вигляд і порівнюються як текст
+function isValidTime(text) {
+    if (typeof text !== 'string') {
+      return false;
+    }
+    let moment = new Date(text);
+    if (isNaN(moment.getTime()) || moment.toISOString() !== text) {
+      return false;
+    }
+    let age = Date.now() - moment.getTime();
+    return age <= MAX_AGE_MS && age >= -MAX_FUTURE_MS;
+  }
 
 async function handleRequest(bot, req, res) {
   if (req.url !== '/readings') {
