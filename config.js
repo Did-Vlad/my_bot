@@ -51,7 +51,7 @@ const BOT_COMMANDS = [
   { command: 'cancel', description: 'Скасувати поточний діалог' },
   { command: 'my_id', description: 'Показати мій chat id' },
   { command: 'subscribe', description: 'Підписатись на тему: /subscribe alert' },
-  { command: 'unsubscribe', description: 'Відписатись від теми: /subscribe alert' },
+  { command: 'unsubscribe', description: 'Відписатись від теми: /unsubscribe alert' },
   { command: 'subscriptions', description: ' Мої підписки' },
   { command: 'broadcast', description: 'Розсилка новин(лише адмінистратори!)' },
   { command: 'help', description: 'Список команд' },
