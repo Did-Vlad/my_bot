@@ -1,15 +1,14 @@
+const { BUTTONS, mainMenu, decisionButtons, deleteButton, confirmDeleteButtons } = require('../keyboards');
 const config = require('../config');
+const { BOT_COMMANDS, HR_CHAT_ID, IMPORT_FILE, VACATION_DAYS_PER_YEAR, ROLES } = config;
+const { startCalendar } = require('./calendar');
 const broadcaster = require('../broadcast');
 const alerts = require('../alerts');
-const { BUTTONS, mainMenu, decisionButtons, deleteButton, confirmDeleteButtons } = require('../keyboards');
-const { BOT_COMMANDS, HR_CHAT_ID, IMPORT_FILE, VACATION_DAYS_PER_YEAR, ROLES } = require('../config');
-const { startCalendar } = require('./calendar');
 const { userStates } = require('../state');
 const {
   getUser, getRequest, deleteRequest, listRequests, addManyRequests,
   listRequestsLastHours, listRequestsByDay, listPendingOlderThan,
-  addSubscriber, removeSubscriber, isSubscribed, addReminder, listReminders,
-  listSubscribers,
+  addSubscriber, removeSubscriber, isSubscribed, listSubscribers, addReminder, listReminders,
 } = require('../storage');
 const { parseNumber, parseJson, isInRange, parseHours, parseCount, isValidDate } = require('../utils/validators');
 const { evaluateReview } = require('../utils/review');
@@ -125,7 +124,7 @@ async function importRequests(ctx) {
 
   let hrFailed = 0;
   for (const request of created) {
-    alerts.checkRequest(ctx, request); // ctx теж має поле telegram
+    alerts.checkRequest(ctx, request); // Лаб. 15: аномалія (дуже довга відпустка) -> сповіщення підписникам alert
     try {
       await ctx.telegram.sendMessage(HR_CHAT_ID, formatHrMessage(request), decisionButtons(request.id));
     } catch (error) {
@@ -141,7 +140,7 @@ async function importRequests(ctx) {
   await ctx.reply(report);
 }
 
-//Delete: співробітник скасовує свою ще не розглянуту заявку
+// ---------- Delete: співробітник скасовує свою ще не розглянуту заявку ----------
 // Перевіряємо щоразу: заявка є, вона ЙОГО, і HR ще не прийняв остаточне рішення.
 async function checkOwnOpenRequest(ctx) {
   const id = parseInt(ctx.match[1], 10);
@@ -203,7 +202,7 @@ function registerCancel(bot) {
   });
 }
 
-// Лаб. 12: команди про час
+// ---------- Лаб. 12: команди про час ----------
 // Ідея 1: HR бачить усі заявки, співробітник - тільки свої
 function visibleTo(ctx, items) {
   if (ctx.from.id === HR_CHAT_ID) {
@@ -262,7 +261,7 @@ async function showPending(ctx) {
   await ctx.reply(formatPeriodReport(`Без рішення понад ${hours} год`, items, withName));
 }
 
-// /report і /top 
+// ---------- Лаб. 13: /report і /top ----------
 // Для звітів відхилені заявки не рахуємо. Співробітник бачить лише свої, HR - усі.
 function reportBase(ctx) {
   const all = listRequests().filter((r) => r.status !== 'declined');
@@ -323,89 +322,9 @@ async function showTop(ctx) {
   await ctx.reply(`Найдовші відпустки (топ ${items.length}):\n` + lines.join('\n'));
 }
 
-// /daily, /remind, /reminders
+// ---------- Лаб. 14: /daily, /remind, /reminders ----------
 const MAX_REMIND_MINUTES = 7 * 24 * 60; // не далі ніж на тиждень
 const MAX_REMIND_TEXT = 200;
-
-// Тему перевіряємо циклом по словнику
-function isTopic(name) {
-  for (const topic in config.TOPICS) {
-    if (topic === name) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function topicsText() {
-  let text = '';
-  for (const topic in config.TOPICS) {
-    text = text + '\n' + topic + ' — ' + config.TOPICS[topic];
-  }
-  return text;
-}
-
-async function showId(ctx) {
-  await ctx.reply('Твій Telegram ID: ' + ctx.from.id);
-}
-
-async function showSubscribe(ctx) {
-  const topic = (ctx.message.text.split(' ')[1] || '').toLowerCase;
-  if (!isTopic(topic)) {
-    await ctx.reply('Формат: /subscribe <тема>. Теми:' + topicsText());
-    return;
-  }
-  try {
-    addSubscriber(topic, ctx.from.id);
-    await ctx.reply('Підписано: ' + config.TOPICS[topic] + '.');
-  } catch (error) {
-    console.error('subscribe:', error.message);
-    await ctx.reply(SAVE_FAILED_TEXT);
-  }
-}
-
-async function showUnsubscribe(ctx) {
-  const topic = ctx.message.text.split(' ')[1];
-  if (!isTopic(topic)) {
-    await ctx.reply('Формат: /unsubscribe <тема>. Теми:' + topicsText());
-    return;
-  }
-  try {
-    removeSubscriber(topic, ctx.from.id);
-    await ctx.reply('Відписано: ' + config.TOPICS[topic] + '.');
-  } catch (error) {
-    console.error('unsubscribe:', error.message);
-    await ctx.reply(SAVE_FAILED_TEXT);
-  }
-}
-
-async function showSubscriptions(ctx) {
-  let text = 'Твої підписки:';
-  for (const topic in config.TOPICS) {
-    const mark = isSubscribed(topic, ctx.from.id) ? '✔' : '✖';
-    text = text + '\n' + mark + ' ' + topic + ' — ' + config.TOPICS[topic];
-  }
-  await ctx.reply(text);
-}
-
-// /broadcast <текст>: лише адміністратор, розсилка підписникам news
-function registerBroadcast(bot) {
-  bot.command('broadcast', async (ctx) => {
-    if (ctx.from.id !== config.ADMIN_ID) {
-      await ctx.reply('Ця команда лише для адміністратора.');
-      return;
-    }
-    const text = ctx.message.text.split(' ').slice(1).join(' ').trim();
-    if (text === '' || text.length > 1000) {
-      await ctx.reply('Формат: /broadcast <текст> (до 1000 символів).');
-      return;
-    }
-    const total = listSubscribers('news').length;
-    await ctx.reply('Розсилку запущено. Підписників теми news: ' + total);
-    const result = await broadcaster.broadcast(bot, 'news', '📢 ' + text);
-    await ctx.reply('Розсилку завершено. Доставлено: ' + result.delivered + ', помилок: ' + result.failed);
-  });
-}
 
 // /daily - увімкнути чи вимкнути щоденний звіт о 08:00 (або /daily on, /daily off)
 async function showDaily(ctx) {
@@ -470,9 +389,100 @@ async function showReminders(ctx) {
   await ctx.reply('Твої нагадування:\n' + lines.join('\n'));
 }
 
+// ---------- Лаб. 15: теми підписок, /id, /broadcast ----------
+// Тема з тексту команди: друге слово, без пробілів і з малих літер.
+// Увага: toLowerCase() викликається З ДУЖКАМИ, інакше це функція, а не текст.
+function readTopic(ctx) {
+  return (ctx.message.text.split(' ')[1] || '').trim().toLowerCase();
+}
+
+// Тему перевіряємо циклом по словнику, а не через === undefined
+function isTopic(name) {
+  for (const topic in config.TOPICS) {
+    if (topic === name) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function topicsText() {
+  let text = '';
+  for (const topic in config.TOPICS) {
+    text = text + '\n' + topic + ' — ' + config.TOPICS[topic];
+  }
+  return text;
+}
+
+async function showId(ctx) {
+  await ctx.reply('Твій Telegram ID: ' + ctx.from.id);
+}
+
+async function showSubscribe(ctx) {
+  const topic = readTopic(ctx);
+  if (!isTopic(topic)) {
+    await ctx.reply('Формат: /subscribe <тема>. Теми:' + topicsText());
+    return;
+  }
+  try {
+    addSubscriber(topic, ctx.from.id);
+    await ctx.reply('Підписано: ' + config.TOPICS[topic] + '.');
+  } catch (error) {
+    console.error('subscribe:', error.message);
+    await ctx.reply(SAVE_FAILED_TEXT);
+  }
+}
+
+async function showUnsubscribe(ctx) {
+  const topic = readTopic(ctx);
+  if (!isTopic(topic)) {
+    await ctx.reply('Формат: /unsubscribe <тема>. Теми:' + topicsText());
+    return;
+  }
+  try {
+    removeSubscriber(topic, ctx.from.id);
+    await ctx.reply('Відписано: ' + config.TOPICS[topic] + '.');
+  } catch (error) {
+    console.error('unsubscribe:', error.message);
+    await ctx.reply(SAVE_FAILED_TEXT);
+  }
+}
+
+async function showSubscriptions(ctx) {
+  let text = 'Твої підписки:';
+  for (const topic in config.TOPICS) {
+    const mark = isSubscribed(topic, ctx.from.id) ? '✔' : '✖';
+    text = text + '\n' + mark + ' ' + topic + ' — ' + config.TOPICS[topic];
+  }
+  await ctx.reply(text);
+}
+
+// /broadcast <текст>: лише адміністратор, розсилка підписникам теми news
+function registerBroadcast(bot) {
+  bot.command('broadcast', async (ctx) => {
+    if (ctx.from.id !== config.ADMIN_ID) {
+      await ctx.reply('Ця команда лише для адміністратора.');
+      return;
+    }
+
+    const text = ctx.message.text.split(' ').slice(1).join(' ').trim();
+    if (text === '' || text.length > 1000) {
+      await ctx.reply('Формат: /broadcast <текст> (до 1000 символів).');
+      return;
+    }
+
+    const total = listSubscribers('news').length;
+    await ctx.reply('Розсилку запущено. Підписників теми news: ' + total);
+
+    const result = await broadcaster.broadcast(bot, 'news', '📢 ' + text); // чекаємо завершення
+    await ctx.reply('Розсилку завершено. Доставлено: ' + result.delivered + ', помилок: ' + result.failed);
+  });
+}
+
 module.exports = (bot) => {
   registerCancel(bot);
   registerBroadcast(bot);
+
 
   bot.start(async (ctx) => {
     await ctx.reply('Вітаю! Це бот обліку IT-компанії. Обери дію:', mainMenu);
