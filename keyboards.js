@@ -19,7 +19,6 @@ const rolesMenu = Markup.keyboard(ROLES.map((role) => [role])).oneTime().resize(
 function decisionButtons(id) {
   return Markup.inlineKeyboard([
     Markup.button.callback('Погодити', `approve_${id}`),
-    Markup.button.callback('На розгляді', `thinking_${id}`),
     Markup.button.callback('Відхилити', `decline_${id}`),
   ]);
 }
