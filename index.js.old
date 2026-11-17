@@ -9,7 +9,6 @@ const profiles = new Map(); // UserID -> {firstName, lastName, role}
 let requestCounter = 1;
 
 const STATUS_LABELS = {
-    pending: 'Очікуйте на рішення',
     approved: 'Заявку погоджено', 
     declined: 'Заявку відхилено',
 };
