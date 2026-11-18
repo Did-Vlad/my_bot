@@ -2,6 +2,8 @@ const path = require('path');
 require('dotenv').config();
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const HR_CHAT_ID = Number(process.env.HR_CHAT_ID) || 0;
+let DASHBOARD_TOKEN = process.env.DASHBOARD_TOKEN;
+let DASHBOARD_REFRESH = 5;
 
 if (!BOT_TOKEN) {
   console.error('Не знайдено BOT_TOKEN у файлі .env');
@@ -94,5 +96,5 @@ let INGEST_HOST = '127.0.0.1';  // слухаємо лише цей комп'ю�
 let INGEST_URL = 'http://' + INGEST_HOST + ':' + INGEST_PORT + '/readings';
 const avg_days_in_month = 30 //Середня кількість днів в місяці
 
-module.exports = { BOT_TOKEN, HR_CHAT_ID, DATA_FILE, IMPORT_FILE, MONTHS_AHEAD, MAX_OFF_PER_ROLE, ROLES, BOT_COMMANDS, TOPICS, ALERT_MIN, ALERT_MAX, ADMIN_ID, BROADCAST_PAUSE_MS, MINF_URL,
+module.exports = { BOT_TOKEN, DASHBOARD_TOKEN, DASHBOARD_REFRESH, HR_CHAT_ID, DATA_FILE, IMPORT_FILE, MONTHS_AHEAD, MAX_OFF_PER_ROLE, ROLES, BOT_COMMANDS, TOPICS, ALERT_MIN, ALERT_MAX, ADMIN_ID, BROADCAST_PAUSE_MS, MINF_URL,
   base_currency, https_timeout_ms, rate_cache_ms, salary_usd, avg_days_in_month, INGEST_KEY, INGEST_PORT, INGEST_HOST, INGEST_URL};
