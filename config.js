@@ -2,8 +2,8 @@ const path = require('path');
 require('dotenv').config();
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const HR_CHAT_ID = Number(process.env.HR_CHAT_ID) || 0;
-let DASHBOARD_TOKEN = process.env.DASHBOARD_TOKEN;
-let DASHBOARD_REFRESH = 5;
+let DASHBOARD_TOKEN = process.env.DASHBOARD_TOKEN || '';
+let DASHBOARD_REFRESH_S = 5;
 
 if (!BOT_TOKEN) {
   console.error('Не знайдено BOT_TOKEN у файлі .env');
@@ -69,17 +69,17 @@ const TOPICS = {
   alert: 'сповіщення про аномалії (занадто довга відпустка)',
   news: 'новини від адміністратора',
 };
-  
-  const ALERT_MIN = 1;
-  const ALERT_MAX = 20; //Аномалія, якщо відпустка 1 <= && => 20 днів
-  const ADMIN_ID = Number (process.env.ADMIN_ID) || 0; //Адміністратор 
-  const BROADCAST_PAUSE_MS = 50; //Пауза між розсилками в 50мс
 
-//Курс Minfin 
+const ALERT_MIN = 1;
+const ALERT_MAX = 20; // Аномалія, якщо відпустка 1 <= && => 20 днів
+const ADMIN_ID = Number(process.env.ADMIN_ID) || 0; // Адміністратор
+const BROADCAST_PAUSE_MS = 50; // Пауза між розсилками в 50мс
+
+// Курс Minfin
 const MINF_URL = 'https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange';
-const base_currency = 'USD'; //Валюта за замовчуванням
+const base_currency = 'USD'; // Валюта за замовчуванням
 const https_timeout_ms = 5000; // чекаємо відповідь від Minfin
-const rate_cache_ms = 60*60*1000 //курс змінюється раз на добу, а кеш на годину 
+const rate_cache_ms = 60 * 60 * 1000; // курс змінюється раз на добу, а кеш на годину
 
 // Орієнтовні місячні зарплати в USD
 const salary_usd = {
@@ -89,12 +89,38 @@ const salary_usd = {
   'DevOps': 4500,
   'HR-Менеджер': 1800,
 };
- // Приймання показань від датчиків (симулятора) по HTTP
-let INGEST_KEY = process.env.INGEST_KEY;  // спільний «пароль» (файл .env)
-let INGEST_PORT = Number(process.env.INGEST_PORT) || 3000; // порт HTTP-сервера бота
-let INGEST_HOST = '127.0.0.1';  // слухаємо лише цей комп'ютер
-let INGEST_URL = 'http://' + INGEST_HOST + ':' + INGEST_PORT + '/readings';
-const avg_days_in_month = 30 //Середня кількість днів в місяці
 
-module.exports = { BOT_TOKEN, DASHBOARD_TOKEN, DASHBOARD_REFRESH, HR_CHAT_ID, DATA_FILE, IMPORT_FILE, MONTHS_AHEAD, MAX_OFF_PER_ROLE, ROLES, BOT_COMMANDS, TOPICS, ALERT_MIN, ALERT_MAX, ADMIN_ID, BROADCAST_PAUSE_MS, MINF_URL,
-  base_currency, https_timeout_ms, rate_cache_ms, salary_usd, avg_days_in_month, INGEST_KEY, INGEST_PORT, INGEST_HOST, INGEST_URL};
+// Приймання показань від датчиків (симулятора) по HTTP
+let INGEST_KEY = process.env.INGEST_KEY; // спільний «пароль» (файл .env)
+let INGEST_PORT = Number(process.env.INGEST_PORT) || 3000; // порт HTTP-сервера бота
+let INGEST_HOST = '127.0.0.1'; // слухаємо лише цей комп'ютер
+let INGEST_URL = 'http://' + INGEST_HOST + ':' + INGEST_PORT + '/readings';
+const avg_days_in_month = 30; // Середня кількість днів в місяці
+
+module.exports = {
+  BOT_TOKEN,
+  DASHBOARD_TOKEN,
+  DASHBOARD_REFRESH_S,
+  HR_CHAT_ID,
+  DATA_FILE,
+  IMPORT_FILE,
+  MONTHS_AHEAD,
+  MAX_OFF_PER_ROLE,
+  ROLES,
+  BOT_COMMANDS,
+  TOPICS,
+  ALERT_MIN,
+  ALERT_MAX,
+  ADMIN_ID,
+  BROADCAST_PAUSE_MS,
+  MINF_URL,
+  base_currency,
+  https_timeout_ms,
+  rate_cache_ms,
+  salary_usd,
+  avg_days_in_month,
+  INGEST_KEY,
+  INGEST_PORT,
+  INGEST_HOST,
+  INGEST_URL,
+};
