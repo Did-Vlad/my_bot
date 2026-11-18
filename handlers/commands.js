@@ -13,12 +13,11 @@ const { evaluateReview } = require('../utils/review');
 const csv = require('../utils/csv');
 const { filterAvailable } = require('../utils/availability');
 const { topValues, requestDays } = require('../utils/stats');
+const { yearStat, formatyearStat} = reqire('../utils/monthly');
+const chart = require('./utils/chart');
 const { rateFor } = require('../utils/minfin');   // Лаб. 16: курс валют
 const { calcPay } = require('../utils/pay');      // Лаб. 16: відпускні
-const {
-  SAVE_FAILED_TEXT, formatPeriod, formatHrMessage, formatImportReport, sortErrors,
-  formatPeriodReport, formatStatsReport, formatRate, formatPay,
-} = require('../utils/format');
+const { SAVE_FAILED_TEXT, formatPeriod, formatHrMessage, formatImportReport, sortErrors,formatPeriodReport, formatStatsReport, formatRate, formatPay,} = require('../utils/format');
 
 const MAX_IMPORT = 20; // скільки заявок можна імпортувати за раз
 const MAX_SHOWN_REQUESTS = 20;
@@ -322,8 +321,87 @@ async function showTop(ctx) {
   await ctx.reply(`Найдовші відпустки (топ ${items.length}):\n` + lines.join('\n'));
 }
 
-// ---------- Лаб. 16: курс валют і відпускні ----------
-// /rate [валюта]. Без аргументу - base_currency
+// «Датчик» нашої сутності - роль. Без ролі беремо роль найновішої заявки.
+// Заявки впорядковуємо від старих до нових.
+function pointsFor(ctx, hours, role) {
+  const records = visibleTo(ctx, listRequestsLastHours(hours)).items
+    .filter((r) => r.status !== 'declined')
+    .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+  if (role === '' && records.length > 0) {
+    role = records[records.length - 1].role;
+  }
+  const points = [];
+  for (const r of records) {
+    if (r.role.toLowerCase() === role.toLowerCase()) {
+      points.push({ time: new Date(r.createdAt).getTime(), value: requestDays(r) });
+    }
+  }
+  return { role, points };
+}
+
+// /trend <години> <роль>: текстова діаграма тривалості відпусток
+async function showTrend(ctx) {
+  const parts = ctx.message.text.split(' ');
+  const hours = parseHours(parts[1]);
+  if (hours === null) {
+    await ctx.reply('Формат: /trend <години> <роль>, наприклад /trend 720 DevOps (від 0 до 720 годин).');
+    return;
+  }
+  const found = pointsFor(ctx, hours, parts.slice(2).join(' ').trim());
+  if (found.points.length < 2) {
+    await ctx.reply('Для діаграми потрібно щонайменше 2 заявки цієї ролі за цей період.');
+    return;
+  }
+  const groups = chart.downsample(found.points, 30);
+  const values = groups.map((p) => p.value);
+  const all = found.points.map((p) => p.value);
+  await ctx.reply(`${found.role} (за ${hours} год, заявок: ${found.points.length})\n`
+    + chart.sparkline(values) + '\n'
+    + `мін ${Math.min(...all).toFixed(1)} · макс ${Math.max(...all).toFixed(1)} дн.`);
+}
+
+// /chart <години> <роль>: графік-картинка
+async function showChart(ctx) {
+  const parts = ctx.message.text.split(' ');
+  const hours = parseHours(parts[1]);
+  if (hours === null) {
+    await ctx.reply('Формат: /chart <години> <роль>, наприклад /chart 720 DevOps (від 0 до 720 годин).');
+    return;
+  }
+  const found = pointsFor(ctx, hours, parts.slice(2).join(' ').trim());
+  if (found.points.length < 2) {
+    await ctx.reply('Для графіка потрібно щонайменше 2 заявки цієї ролі за цей період.');
+    return;
+  }
+  const points = chart.downsample(found.points, 300);
+  const image = chart.chartToPng(points, { min: config.ALERT_MIN, max: config.ALERT_MAX });
+  try {
+    await ctx.replyWithPhoto({ source: image }, {
+      caption: `${found.role} · за ${hours} год · заявок: ${found.points.length}`
+        + '\nПо вертикалі - тривалість відпустки (дні), по горизонталі - час подання заявки.'
+        + '\nЗелений маркер - мінімум, червоний - максимум; помаранчевий пунктир - межі норми.',
+    });
+  } catch (error) {
+    console.error('chart:', error.message);
+    await ctx.reply('Не вдалося надіслати графік. Спробуй пізніше.');
+  }
+}
+
+///stat - показники взяття відпусток по місяцях
+// Співробітник бачить свої заявки, HR - усі
+async function showStat(ctx) {
+  const arg = ctx.message.text.split(' ')[1];
+  const year = arg === undefined ? new Date().getFullYear() : Number(arg);
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+    await ctx.reply('Формат: /stat <рік>, наприклад /stat 2026. Без числа - поточний рік.');
+    return;
+  }
+  const all = listRequests();
+  const items = ctx.from.id === HR_CHAT_ID ? all : all.filter((r) => r.telegramId === ctx.from.id);
+  await ctx.reply(formatYearStat(yearStat(items, year)), { parse_mode: 'HTML' });
+}
+
+//курс валют і відпускні
 async function showRate(ctx) {
   const arg = ctx.message.text.split(' ')[1];
   const code = arg === undefined ? base_currency : arg;
@@ -543,6 +621,9 @@ module.exports = (bot) => {
   });
 
   bot.command('help', showHelp);
+  bot.command('stat', showStat);
+  bot.command('trend', showTrend);
+  bot.command('chart', showChart);
   bot.hears(BUTTONS.help, showHelp);
   bot.command('vacation', startVacation);
   bot.hears(BUTTONS.apply, startVacation);
