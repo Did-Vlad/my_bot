@@ -74,7 +74,6 @@ const TOPICS = {
   const BROADCAST_PAUSE_MS = 50; //Пауза між розсилками в 50мс
 
 //Курс Minfin 
-
 const MINF_URL = 'https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange';
 const base_currency = 'USD'; //Валюта за замовчуванням
 const https_timeout_ms = 5000; // чекаємо відповідь від Minfin
@@ -89,9 +88,9 @@ const salary_usd = {
   'HR-Менеджер': 1800,
 };
  // Приймання показань від датчиків (симулятора) по HTTP
-let INGEST_KEY = process.env.INGEST_KEY;                      // спільний «пароль» (файл .env)
-let INGEST_PORT = Number(process.env.INGEST_PORT) || 3000;    // порт HTTP-сервера бота
-let INGEST_HOST = '127.0.0.1';                                // слухаємо лише цей комп'ютер
+let INGEST_KEY = process.env.INGEST_KEY;  // спільний «пароль» (файл .env)
+let INGEST_PORT = Number(process.env.INGEST_PORT) || 3000; // порт HTTP-сервера бота
+let INGEST_HOST = '127.0.0.1';  // слухаємо лише цей комп'ютер
 let INGEST_URL = 'http://' + INGEST_HOST + ':' + INGEST_PORT + '/readings';
 const avg_days_in_month = 30 //Середня кількість днів в місяці
 
