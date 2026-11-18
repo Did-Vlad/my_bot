@@ -1,4 +1,4 @@
-// Перевірка розсилки й сповіщення без telegram.
+// Перевірка розсилки й сповіщення без telegram
 const broadcast = require("./broadcast");
 const alerts = require("./alerts");
 const storage = require("./storage");
