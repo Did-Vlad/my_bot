@@ -5,7 +5,7 @@ let config = require('./config');
 let storage = require('./storage');
 let dashboard = require('./dashboard');
 
-let TOKEN = 'testtoken1234567890abcdef12345678';
+let TOKEN = '56bca4c964ce287b09d04a1cb18071e4';
 let now = Date.now();
 function hoursAgo(h) {
   return new Date(now - h * 60 * 60 * 1000).toISOString();
