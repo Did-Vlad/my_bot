@@ -637,8 +637,8 @@ module.exports = (bot) => {
   bot.command('pending', showPending);
   bot.command('report', showReport);
   bot.command('top', showTop);
-  bot.command('rate', showRate);   // Лаб. 16
-  bot.command('pay', showPay);     // Лаб. 16
+  bot.command('rate', showRate);   
+  bot.command('pay', showPay);
   bot.command('daily', showDaily);
   bot.command('remind', showRemind);
   bot.command('reminders', showReminders);
