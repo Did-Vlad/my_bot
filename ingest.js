@@ -2,6 +2,8 @@ let http = require('http');
 let config = require('./config');
 let storage = require('./storage');
 let alerts = require('./alerts');
+let dashboard = require('./dashboard'); // 1. Підключаємо модуль дашборду
+
 let MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // показання старіше за 7 діб не приймаємо
 let MAX_FUTURE_MS = 5 * 60 * 1000;  // допускаємо «з майбутнього» лише до 5 хвилин
 let ALERT_RECENT_MS = 10 * 60 * 1000; // сповіщення про аномалію — лише для свіжих показань
@@ -36,18 +38,23 @@ function readBody(req) {
 
 // Час має бути РІВНО у форматі toISOString(): тоді всі прийняті часи мають один вигляд і порівнюються як текст
 function isValidTime(text) {
-    if (typeof text !== 'string') {
-      return false;
-    }
-    let moment = new Date(text);
-    if (isNaN(moment.getTime()) || moment.toISOString() !== text) {
-      return false;
-    }
-    let age = Date.now() - moment.getTime();
-    return age <= MAX_AGE_MS && age >= -MAX_FUTURE_MS;
+  if (typeof text !== 'string') {
+    return false;
   }
+  let moment = new Date(text);
+  if (isNaN(moment.getTime()) || moment.toISOString() !== text) {
+    return false;
+  }
+  let age = Date.now() - moment.getTime();
+  return age <= MAX_AGE_MS && age >= -MAX_FUTURE_MS;
+}
 
 async function handleRequest(bot, req, res) {
+  // 2. Перевіряємо, чи це запит до дашборда (/dashboard або /chart.png)
+  if (dashboard.handle(req, res)) {
+    return;
+  }
+
   if (req.url !== '/readings') {
     sendJson(res, 404, { ok: false, error: 'not found' });
     return;
@@ -112,7 +119,14 @@ function start(bot) {
     });
   });
   server.listen(config.INGEST_PORT, config.INGEST_HOST, function () {
-    console.log('Приймання показань: http://' + config.INGEST_HOST + ':' + server.address().port + '/readings');
+    // 3. Виводимо адреси приймання показань і дашборда
+    let base = 'http://' + config.INGEST_HOST + ':' + server.address().port;
+    console.log('Приймання показань: ' + base + '/readings');
+    if (config.DASHBOARD_TOKEN) {
+      console.log('Дашборд: ' + base + '/dashboard?token=' + config.DASHBOARD_TOKEN);
+    } else {
+      console.log('DASHBOARD_TOKEN не вказано в .env: дашборд вимкнено.');
+    }
   });
   return server;
 }
