@@ -17,7 +17,7 @@ function checkRequest(bot, request) {
         return; 
     }
 
-    // Якщо значення поза межами (аномалія) — формуємо текст і розсилаємо підписникам теми 'alert'
+    // Якщо значення поза межами - формуємо текст і розсилаємо підписникам теми 'alert'
     let text = `ALERT! Аномалія: Заявка від ${request.name} (${request.role}) на ${days} днів.\nПричина: ${request.reason}\nДопустимо: від ${config.ALERT_MIN} до ${config.ALERT_MAX} днів.`;
 
     broadcaster.broadcast(bot, 'alert', text).catch(function (error) {
