@@ -12,7 +12,7 @@ const { parseNumber, parseJson, isInRange, parseHours, parseCount, isValidDate }
 const { evaluateReview } = require('../utils/review');
 const csv = require('../utils/csv');
 const { filterAvailable } = require('../utils/availability');
-const { topValues, requestDays } = require('./utils/stats');
+const { topValues, requestDays } = require('../utils/stats');
 const { yearStat, formatyearStat} = reqire('./utils/monthly');
 const chart = require('./utils/chart');
 const { rateFor } = require('../utils/minfin');   // Лаб. 16: курс валют
