@@ -165,7 +165,7 @@ function registerCalendar(bot) {
     );
   });
 
-  // Обрано день початку -> місяці закінчення
+  // Обрано день початку -> місяці закінчення та валідація
   bot.action(/^sd:(\d{4}-\d{2}-\d{2})$/, async (ctx) => {
     const session = await getSession(ctx);
     if (!session) return;
