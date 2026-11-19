@@ -3,20 +3,18 @@ const broadcast = require("./broadcast");
 const alerts = require("./alerts");
 const storage = require("./storage");
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 storage.loadData();
 
 const received = [];
 const alertTexts = [];
 
-// Допоміжна функція затримки (якщо використовується у тестах)
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-// "Несправжній бот" користувач 3 - заблокував бота, у 5 - помилка мережі
 const fakeBot = {
     telegram: {
         sendMessage: async (userId, text) => {
             if (userId === 3) {
-                const blocked = new Error('Forbidden: bot was bloked by user');
+                const blocked = new Error('Forbidden: bot was blocked by user');
                 blocked.code = 403;
                 return Promise.reject(blocked);
             }
@@ -39,7 +37,7 @@ async function main() {
     }
     
     const started = Date.now();
-    const result = await broadcast.broadcast(fakeBot, 'News', 'ALERT!: тестова розсилка');
+    const result = await broadcast.broadcast(fakeBot, 'News', 'Тестова розсилка новин');
     const elapsed = Date.now() - started;
     
     console.log('Доставлено', result.delivered, '| помилок:', result.failed, '| час (мс):', elapsed);
@@ -53,6 +51,7 @@ async function main() {
 
     // 2. Сповіщення про аномалію
     received.length = 0;
+    alertTexts.length = 0;
     storage.addSubscriber('alert', 1);
     storage.addSubscriber('alert', 2);
 

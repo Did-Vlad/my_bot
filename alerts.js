@@ -18,7 +18,9 @@ function checkRequest(bot, request) {
     }
 
     // Якщо значення поза межами - формуємо текст і розсилаємо підписникам теми 'alert'
-    let text = `ALERT! Аномалія: Заявка від ${request.name} (${request.role}) на ${days} днів.\nПричина: ${request.reason}\nДопустимо: від ${config.ALERT_MIN} до ${config.ALERT_MAX} днів.`;
+    let text = `ALERT! Аномалія: Заявка від ${request.name} (${request.role})
+    на ${days} днів.\nПричина: ${request.reason}\nДопустимо: від ${config.ALERT_MIN}
+    до ${config.ALERT_MAX} днів.`;
 
     broadcaster.broadcast(bot, 'alert', text).catch(function (error) {
         console.error('Сповіщення про аномалію:', error.message);
@@ -28,7 +30,8 @@ function checkRequest(bot, request) {
 // Функція для перевірки показань датчиків (запобігає помилці checkReading is not a function)
 function checkReading(bot, reading) {
     if (reading.value < config.ALERT_MIN || reading.value > config.ALERT_MAX) {
-        let text = `ALERT! Аномальне показання датчика (${reading.sensor}): ${reading.value} (Норма: ${config.ALERT_MIN}–${config.ALERT_MAX})`;
+        let text = `ALERT! Аномальне показання датчика (${reading.sensor}): ${reading.value}
+        (Норма: ${config.ALERT_MIN}–${config.ALERT_MAX})`;
         broadcaster.broadcast(bot, 'alert', text).catch(function (error) {
             console.error('Сповіщення про аномалію датчика:', error.message);
         });
